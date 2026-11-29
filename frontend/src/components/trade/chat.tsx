@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { RangeBar } from "@/components/charts/swing";
 import { AllocationResult, ReviewBody } from "./autopilot-ui";
+import { RichText } from "./rich-text";
 import { signals, trade, type ChatCard, type ChatMessage, type PaperOrder } from "@/lib/trade-api";
 import { inr, num, pct, shortExpiry, tone } from "@/lib/tfmt";
 import { useOrderTicket } from "./order-ticket";
@@ -140,7 +141,7 @@ function Message({ message, compact }: { message: ChatMessage; compact: boolean 
       </span>
       <div className="min-w-0 flex-1">
         <div className={clsx("space-y-3 leading-relaxed text-[var(--ink-primary)]", compact ? "text-body" : "text-body-lg")}>
-          {message.content.split(/\n{2,}/).map((para, i) => <p key={i} className="whitespace-pre-wrap">{para}</p>)}
+          <RichText text={message.content} />
         </div>
         {message.cards.length > 0 && (
           <div className="mt-4 space-y-3">

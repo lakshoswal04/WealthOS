@@ -40,6 +40,12 @@ os.environ["JWT_SECRET_KEY"] = "test-only-secret-not-used-anywhere-else"
 # Every price in a test comes from the seeded simulator, never the network.
 os.environ["LIVE_MARKET_ENABLED"] = "false"
 os.environ["BROKER_SANDBOX_ENABLED"] = "true"
+# Never call a real language model from the tests: they would spend the
+# developer's API quota and make results depend on the network. Tests that
+# exercise a provider patch in a fake client and set their own key.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["LLM_PROVIDER"] = "auto"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402

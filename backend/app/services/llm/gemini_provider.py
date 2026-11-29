@@ -91,7 +91,10 @@ def run(system: str, history: list[dict[str, Any]], question: str, tools: list[d
     from google import genai
     from google.genai import errors, types
 
-    client = genai.Client(api_key=settings.gemini_api_key)
+    # A slow model is worse than the template answer: give up on a call after
+    # GEMINI_TIMEOUT seconds and let the Copilot fall back. No automatic retries.
+    client = genai.Client(api_key=settings.gemini_api_key,
+                          http_options=types.HttpOptions(timeout=int(settings.gemini_timeout * 1000)))
     schemas = {t["name"]: t.get("input_schema") or {} for t in tools}
     config = types.GenerateContentConfig(
         system_instruction=system,
@@ -99,6 +102,9 @@ def run(system: str, history: list[dict[str, Any]], question: str, tools: list[d
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO")),
         max_output_tokens=max_tokens,
+        # Choosing tools and narrating their numbers needs little deliberation;
+        # low thinking roughly halves the time to an answer.
+        thinking_config=types.ThinkingConfig(thinking_level=settings.gemini_thinking.upper()),
     )
     contents: list[Any] = []
     for turn in history:
@@ -113,8 +119,17 @@ def run(system: str, history: list[dict[str, Any]], question: str, tools: list[d
 
     for _ in range(max_rounds):
         try:
-            response = client.models.generate_content(model=settings.gemini_model, contents=contents, config=config)
+            try:
+                response = client.models.generate_content(model=settings.gemini_model, contents=contents, config=config)
+            except errors.ClientError as exc:
+                # A model without adjustable thinking rejects the setting: retry without it.
+                if exc.code != 400 or "think" not in str(exc.message or "").lower() or config.thinking_config is None:
+                    raise
+                config.thinking_config = None
+                response = client.models.generate_content(model=settings.gemini_model, contents=contents, config=config)
         except errors.ClientError as exc:
+            if exc.code == 429:
+                raise ProviderUnavailable("Gemini's usage limit for this API key is reached (429).") from exc
             raise ProviderUnavailable(f"Gemini rejected the request ({exc.code}): {exc.message}") from exc
         except errors.APIError as exc:
             raise ProviderUnavailable(f"Gemini returned an error ({exc.code}).") from exc

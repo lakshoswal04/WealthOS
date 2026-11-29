@@ -320,7 +320,7 @@ def test_gemini_loop_calls_tools_and_returns_the_answer(monkeypatch):
             return reply([types.Part(text="TCS trades at ₹3,500.")])
 
     class FakeClient:
-        def __init__(self, api_key):
+        def __init__(self, api_key, **kwargs):
             seen["key"] = api_key
             self.models = Models()
 
@@ -362,7 +362,7 @@ def test_gemini_safety_block_falls_back_to_templates(client, auth, monkeypatch):
                 content=types.Content(role="model", parts=[]), finish_reason="SAFETY")])
 
     class FakeClient:
-        def __init__(self, api_key):
+        def __init__(self, api_key, **kwargs):
             self.models = Models()
 
     import google.genai as genai

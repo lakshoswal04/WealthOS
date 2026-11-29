@@ -77,7 +77,10 @@ class Settings(BaseSettings):
     # use instead of at start-up.
     low_memory: bool = Field(default=False, alias="LOW_MEMORY")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    gemini_model: str = Field(default="gemini-3.6-flash", alias="GEMINI_MODEL")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_MODEL")
+    # minimal | low | medium | high. Low keeps answers fast; tool use needs little thought.
+    gemini_thinking: str = Field(default="low", alias="GEMINI_THINKING")
+    gemini_timeout: float = Field(default=25.0, alias="GEMINI_TIMEOUT")  # seconds per model call
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
     copilot_model: str = Field(default="claude-opus-5-5", alias="COPILOT_MODEL")
 

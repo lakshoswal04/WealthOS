@@ -102,7 +102,14 @@ async def lifespan(app: FastAPI):
 
                 scheduler.start()
 
-            steps = [live_market_service.index_strip, screener_service.warm, master.ensure,
+            def signals_snapshot() -> None:
+                # Builds today's model rankings once, so the first chat question
+                # or Model picks visit does not pay for it.
+                from app.services import signals_service
+
+                signals_service.snapshot()
+
+            steps = [live_market_service.index_strip, signals_snapshot, screener_service.warm, master.ensure,
                      research_service.calendar, research_service.news, daily_jobs]
             if settings.low_memory:
                 # Free-plan hosting has a sliver of CPU. Load the Upstox instrument
