@@ -219,7 +219,8 @@ def get_market_movers(db: Session, user: User, kind: str = "gainers", **_: Any) 
 
 def get_option_chain_summary(db: Session, user: User, underlying: str = "NIFTY",
                              expiry: str | None = None, **_: Any) -> dict:
-    return options_service.summary(_feed(db, user), underlying, expiry)
+    # A capture may be used here: the result says it is not live, and when it was taken.
+    return options_service.summary(_feed(db, user), underlying, expiry, captured=True)
 
 
 def run_screener(db: Session, user: User, screen_id: str = "near-52w-high", **_: Any) -> dict:

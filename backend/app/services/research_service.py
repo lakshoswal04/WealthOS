@@ -323,14 +323,14 @@ def pair_screen(min_correlation: float = 0.7, min_abs_z: float = 1.5, limit: int
 # Strategy payoff and wizard (live chain)
 # --------------------------------------------------------------------------
 
-def payoff(feed: Feed, underlying: str, expiry: str | None, legs: list[dict]) -> dict:
+def payoff(feed: Feed, underlying: str, expiry: str | None, legs: list[dict], captured: bool = False) -> dict:
     """Payoff at expiry and today, for legs priced from the live chain.
 
     Each leg: {"option_type": "CE"|"PE", "strike": float, "action": "buy"|"sell", "lots": int}.
     """
     if not legs or len(legs) > 6:
         raise ValueError("A strategy needs 1 to 6 legs.")
-    full = options_service.chain(feed, underlying, expiry, 60)
+    full = options_service.chain(feed, underlying, expiry, 60, captured=captured)
     rows = {r["strike"]: r for r in full["rows"]}
     lot = full["lot_size"]
     priced = []
@@ -377,8 +377,8 @@ def payoff(feed: Feed, underlying: str, expiry: str | None, legs: list[dict]) ->
         "legs": priced, "net_premium": round(net, 2), "net_premium_type": "credit" if net > 0 else "debit",
         "max_profit": None if unbounded_profit else round(max(pnl), 2),
         "max_loss": None if unbounded_loss else round(min(pnl), 2),
-        "breakevens": breakevens, "curve": curve, "source": "live",
-        "method": "Premiums and implied volatility from the live Upstox chain; the today-curve reprices "
+        "breakevens": breakevens, "curve": curve, "source": full["source"], "captured_at": full.get("captured_at"),
+        "method": f"Premiums and implied volatility from the {'live' if full['source'] == 'live' else 'last captured (not live)'} Upstox chain; the today-curve reprices "
                   "each leg with Black-Scholes at that leg's own IV.",
     }
 
@@ -389,11 +389,11 @@ VIEWS = {
 }
 
 
-def wizard(feed: Feed, underlying: str, view: str, expiry: str | None = None) -> dict:
+def wizard(feed: Feed, underlying: str, view: str, expiry: str | None = None, captured: bool = False) -> dict:
     """Map a market view to a defined-risk strategy, sized from the live chain's expected move."""
     if view not in VIEWS:
         raise ValueError(f"view must be one of {', '.join(VIEWS)}")
-    full = options_service.chain(feed, underlying, expiry, 60)
+    full = options_service.chain(feed, underlying, expiry, 60, captured=captured)
     if not full["atm_iv"]:
         raise ValueError("The live chain has no implied volatility at the money right now.")
     strikes = sorted(r["strike"] for r in full["rows"])
@@ -423,8 +423,8 @@ def wizard(feed: Feed, underlying: str, view: str, expiry: str | None = None) ->
                 {"option_type": "PE", "strike": atm, "action": "buy"}]
     if len({(l["strike"], l["option_type"]) for l in legs}) < len(legs):
         raise ValueError("The listed strikes are too sparse to build this strategy at this expiry.")
-    result = payoff(feed, underlying, full["expiry"], [dict(l, lots=1) for l in legs])
+    result = payoff(feed, underlying, full["expiry"], [dict(l, lots=1) for l in legs], captured=captured)
     result.update({"view": view, "strategy": VIEWS[view], "expected_move": round(move, 2),
-                   "sizing": "Spread widths are half the one-sigma move to expiry implied by the live ATM IV."})
+                   "sizing": "Spread widths are half the one-sigma move to expiry implied by the chain's ATM IV."})
     return result
 

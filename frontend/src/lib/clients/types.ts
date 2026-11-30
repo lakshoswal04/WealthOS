@@ -29,19 +29,33 @@ export interface Candles {
 export interface Instrument { symbol: string; name: string; kind: "index" | "equity"; sector: string }
 
 /* ── options ── */
+export type Buildup = "long build-up" | "short build-up" | "short covering" | "long unwinding";
+export type ChainSignal = "top_oi" | "buildup" | "unwinding" | "max_pain" | "vol_spike";
 export interface OptionLeg {
   instrument_key: string | null; ltp: number; change: number; change_pct: number; iv: number;
   delta: number; gamma: number; theta: number; vega: number;
   oi: number; oi_change: number; volume: number; bid: number; ask: number;
+  buildup?: Buildup | null; vol_oi?: number | null; oi_change_pct?: number | null;
 }
-export interface ChainRow { strike: number; ce: OptionLeg; pe: OptionLeg }
+export interface ChainRow {
+  strike: number; ce: OptionLeg; pe: OptionLeg;
+  strike_pcr?: number | null; net_oi_flow?: number; gex?: number; signals?: ChainSignal[];
+}
+export interface RegimeChip { key: "vol" | "gamma" | "pin"; label: string; tone: "good" | "warn" | "neutral"; meaning: string }
 export interface OptionChain {
   underlying: string; expiry: string; expiries: string[]; spot: number; spot_change_pct: number | null;
   atm_strike: number; atm_iv: number | null; lot_size: number; strike_step: number | null;
   change_basis: string;
   total_call_oi: number; total_put_oi: number; total_call_oi_change: number; total_put_oi_change: number;
   pcr: number | null; max_pain: number; resistance: number | null; support: number | null;
-  rows: ChainRow[]; source: "live"; note: string; as_of: string;
+  rows: ChainRow[]; source: "live" | "snapshot"; note: string; as_of: string;
+  /* smart chain */
+  captured_at?: string | null; live_reason?: string; live_state?: string;
+  net_gex?: number; gamma_flip?: number | null; gex_note?: string; total_net_oi_flow?: number;
+  signal_counts?: Record<ChainSignal, number>;
+  signal_defs?: Record<ChainSignal, { key: string; label: string; help: string }>;
+  expected_move?: { straddle: number | null; one_sigma: number | null; low: number | null; high: number | null };
+  vix?: { level: number; change_pct: number } | null; regime?: RegimeChip[];
 }
 export interface OptionSummary {
   underlying: string; expiry: string; spot: number; spot_change_pct: number | null;
@@ -53,7 +67,8 @@ export interface OptionSummary {
   highest_put_oi: { strike: number; oi: number }[];
   biggest_call_oi_addition: { strike: number; oi_change: number }[];
   biggest_put_oi_addition: { strike: number; oi_change: number }[];
-  source: "live"; note: string; as_of: string;
+  source: "live" | "snapshot"; note: string; as_of: string;
+  captured_at?: string | null;
 }
 export interface MultiStrikeOI {
   underlying: string; expiry: string; note: string;
@@ -155,16 +170,25 @@ export interface PaperPortfolio {
 export interface PaperOrder {
   id: number; symbol: string; instrument: "equity" | "option"; underlying: string;
   option_type: "CE" | "PE" | null; strike: number | null; expiry: string | null;
-  side: "buy" | "sell"; quantity: number; order_type: "market" | "limit";
-  limit_price: number | null; product: string;
+  side: "buy" | "sell"; quantity: number; order_type: OrderType; order_type_label?: string;
+  limit_price: number | null; trigger_price?: number | null; triggered_at?: string | null; product: string;
   status: "open" | "filled" | "cancelled" | "rejected"; fill_price: number | null;
   reject_reason: string | null; tag: string; tag_label: string; price_source: string | null;
   created_at: string | null; filled_at: string | null;
+  events?: { at: string; status: string; note: string }[];
+  value?: number;
+}
+export type OrderType = "market" | "limit" | "sl" | "sl-m";
+export interface DepthLevel { price: number; quantity: number; orders: number }
+export interface MarketDepth {
+  symbol: string; instrument: "equity" | "option"; ltp: number | null; bids: DepthLevel[]; asks: DepthLevel[];
+  best_bid: number | null; best_ask: number | null; spread: number | null; spread_pct: number | null;
+  total_bid_quantity: number; total_ask_quantity: number; imbalance: number | null; source: "live"; as_of: string; note: string;
 }
 export interface OrderRequest {
   instrument: "equity" | "option"; symbol: string; side: "buy" | "sell";
-  quantity?: number | null; lots?: number | null; order_type?: "market" | "limit";
-  limit_price?: number | null; product?: "delivery" | "intraday" | null;
+  quantity?: number | null; lots?: number | null; order_type?: OrderType;
+  limit_price?: number | null; trigger_price?: number | null; product?: "delivery" | "intraday" | null;
   option_type?: "CE" | "PE" | null; strike?: number | null; expiry?: string | null; tag?: string;
 }
 export interface AutopilotBasket {
@@ -266,6 +290,7 @@ export interface Payoff {
   net_premium: number; net_premium_type: "credit" | "debit"; max_profit: number | null; max_loss: number | null;
   breakevens: number[]; curve: { spot: number; expiry: number; today: number | null }[]; method: string;
   view?: string; strategy?: string; expected_move?: number; sizing?: string;
+  source?: "live" | "snapshot"; captured_at?: string | null;
 }
 export interface PromptBook {
   lang: "en" | "hi";

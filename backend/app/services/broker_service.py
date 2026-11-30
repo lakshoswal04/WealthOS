@@ -216,6 +216,9 @@ def brokers(db: Session, user: User) -> list[dict]:
 
 
 def disconnect(db: Session, user: User, forget_credentials: bool = False) -> dict:
+    from app.services.market_data import clear_cache
+
+    clear_cache(user.id)
     account = linked_account(db, user)
     if account is not None:
         account.status = LinkedAccountStatus.DISCONNECTED

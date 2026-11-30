@@ -79,3 +79,15 @@ def search(user: CurrentUser, q: str = Query("", max_length=40)) -> dict:
 def universe(user: CurrentUser) -> dict:
     return {"indices": [live.instrument_info(k) for k in live.INDICES],
             "stocks": live.universe().to_dict(orient="records")}
+
+
+@router.get("/depth/{symbol}")
+def depth(symbol: str, user: CurrentUser, feed: CurrentFeed, option_type: Literal["CE", "PE"] | None = None,
+          strike: float | None = Query(default=None, gt=0), expiry: str | None = None) -> dict:
+    """Best five bids and offers for a stock, index or option contract (needs Upstox)."""
+    from app.services import depth_service, paper_trading_service as paper
+
+    try:
+        return depth_service.depth(feed, symbol, option_type, strike, expiry)
+    except paper.OrderRejected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None

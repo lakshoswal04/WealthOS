@@ -1,10 +1,12 @@
 import { V1, q, request } from "./http";
-import type { Candles, Instrument, MarketStatus, Quote } from "./types";
+import type { Candles, Instrument, MarketDepth, MarketStatus, Quote } from "./types";
 
 export const market = {
   status: () => request<MarketStatus>(`${V1}/markets/status`),
   indices: () => request<{ market: MarketStatus; indices: Quote[] }>(`${V1}/markets/indices`),
   quote: (symbol: string) => request<Quote>(`${V1}/markets/quote/${encodeURIComponent(symbol)}`),
+  depth: (symbol: string, option?: { option_type: "CE" | "PE"; strike: number; expiry: string | null }) =>
+    request<MarketDepth>(`${V1}/markets/depth/${encodeURIComponent(symbol)}${q({ option_type: option?.option_type, strike: option?.strike, expiry: option?.expiry })}`),
   quotes: (symbols: string[]) =>
     request<{ quotes: Quote[]; unavailable: string[] }>(`${V1}/markets/quotes${q({ symbols: symbols.join(",") })}`),
   movers: (kind: "gainers" | "losers" | "movers", limit = 10) =>

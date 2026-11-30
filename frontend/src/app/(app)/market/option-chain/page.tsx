@@ -2,169 +2,164 @@
 
 import clsx from "clsx";
 import { useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { ChainHeader, SignalFilter } from "@/components/options/chain-header";
+import { Setups } from "@/components/options/setups";
+import { SmartCharts } from "@/components/options/smart-charts";
+import { SmartTable } from "@/components/options/smart-table";
+import {
+  COLUMNS, PRESETS, lastView, loadViews, rememberView, saveViews, type ChainView, type ColKey,
+} from "@/components/options/views";
+import { useShell } from "@/components/shell/shell-context";
 import { TradeHead } from "@/components/trade/app-shell";
 import { UnderlyingSelect } from "@/components/trade/oi";
-import { useOrderTicket } from "@/components/trade/order-ticket";
-import { Change, DataUnavailable, Loading, Panel, SourceTag } from "@/components/trade/primitives";
+import { DataUnavailable, Icon, Loading, Panel, TextTabs } from "@/components/trade/primitives";
 import { usePoll } from "@/lib/hooks";
-import { trade, type ChainRow, type OptionChain } from "@/lib/trade-api";
-import { num, oiShort, shortExpiry } from "@/lib/tfmt";
+import { shortExpiry } from "@/lib/tfmt";
+import { trade, type ChainSignal } from "@/lib/trade-api";
 
-export default function OptionChainPage() {
-  return <Suspense fallback={<Loading />}><Chain /></Suspense>;
+export default function SmartChainPage() {
+  return <Suspense fallback={<Loading />}><SmartChain /></Suspense>;
 }
 
-function Chain() {
+type Tab = "chain" | "charts" | "setups";
+const GREEKS: ColKey[] = ["delta", "gamma", "theta", "vega"];
+
+function SmartChain() {
   const params = useSearchParams();
+  const { openAI } = useShell();
   const [underlying, setUnderlying] = useState(params.get("u") ?? "NIFTY");
   const [expiry, setExpiry] = useState<string | null>(params.get("expiry"));
-  const [greeks, setGreeks] = useState(false);
-  const { data, loading, failure } = usePoll(() => trade.chain(underlying, expiry, 15), 15_000, [underlying, expiry]);
+  const [tab, setTab] = useState<Tab>("chain");
+  const [view, setView] = useState<ChainView>(PRESETS[0]);
+  const [custom, setCustom] = useState<ChainView[]>([]);
+  const [colsOpen, setColsOpen] = useState(false);
+
+  useEffect(() => {
+    const mine = loadViews();
+    setCustom(mine);
+    const last = lastView();
+    const found = [...PRESETS, ...mine].find((v) => v.name === last);
+    if (found) setView(found);
+  }, []);
+
+  const chain = usePoll(() => trade.chain(underlying, expiry, 20, true), 10_000, [underlying, expiry]);
+  const data = chain.data;
+  const snapshot = data?.source === "snapshot";
+
+  const rows = useMemo(() => {
+    if (!data) return [];
+    if (!view.signals.length) return data.rows;
+    const atmIndex = data.rows.findIndex((r) => r.strike === data.atm_strike);
+    return data.rows.filter((r, i) => {
+      if (Math.abs(i - atmIndex) <= 1) return true;                  // keep the money in view
+      const has = view.signals.map((s) => (r.signals ?? []).includes(s));
+      return view.mode === "all" ? has.every(Boolean) : has.some(Boolean);
+    });
+  }, [data, view.signals, view.mode]);
+
+  const pick = (v: ChainView) => { setView(v); rememberView(v.name); };
+  const patch = (p: Partial<ChainView>) => setView((v) => ({ ...v, ...p, builtin: false, name: v.builtin ? `${v.name} (edited)` : v.name }));
+  const toggleCol = (c: ColKey) => patch({ cols: view.cols.includes(c) ? view.cols.filter((x) => x !== c) : [...view.cols, c] });
+  const greeksOn = GREEKS.every((g) => view.cols.includes(g));
+  const toggleSignal = (s: ChainSignal) =>
+    patch({ signals: view.signals.includes(s) ? view.signals.filter((x) => x !== s) : [...view.signals, s] });
+
+  function saveCurrent() {
+    const name = window.prompt("Name this view", view.builtin ? "" : view.name.replace(/ \(edited\)$/, ""))?.trim();
+    if (!name) return;
+    const saved: ChainView = { ...view, name, builtin: false };
+    const next = [...custom.filter((v) => v.name !== name), saved];
+    setCustom(next); saveViews(next); pick(saved);
+  }
+  function removeView(name: string) {
+    const next = custom.filter((v) => v.name !== name);
+    setCustom(next); saveViews(next);
+    if (view.name === name) pick(PRESETS[0]);
+  }
+
+  function explain() {
+    if (!data) return;
+    openAI(`Explain the ${data.underlying} option chain for the ${shortExpiry(data.expiry)} expiry in plain words: the OI walls, PCR, max pain, `
+      + "dealer gamma, the regime and the strongest signals. Quote only the chain's numbers.", true);
+  }
 
   return (
     <div>
-      <TradeHead title="Option chain"
-        lede="The live chain from your Upstox session: premiums, open interest, volume, IV and Greeks. Click a premium to paper trade it."
-        aside={<UnderlyingSelect value={underlying} onChange={(u) => { setUnderlying(u); setExpiry(null); }} />} />
+      <TradeHead title="Smart *chain*"
+        lede="The live option chain with the analysis built in: where open interest is building or unwinding, estimated dealer gamma, the market’s regime and the strikes that stand out."
+        aside={
+          <div className="flex flex-wrap items-center gap-2">
+            <UnderlyingSelect value={underlying} onChange={(u) => { setUnderlying(u); setExpiry(null); }} />
+            <button onClick={explain} disabled={!data} className="btn-ghost px-4 py-2 text-small disabled:opacity-50"><Icon name="sparkle" size={15} /> Explain this chain</button>
+          </div>
+        } />
 
-      {data && <Header chain={data} expiry={expiry ?? data.expiry} onExpiry={setExpiry} greeks={greeks} onGreeks={setGreeks} />}
+      {chain.failure && !data ? (
+        <Panel className="p-6"><DataUnavailable failure={chain.failure} /></Panel>
+      ) : !data ? (
+        <Panel className="px-6"><Loading label="Loading the chain" /></Panel>
+      ) : (
+        <>
+          <ChainHeader chain={data} expiry={expiry ?? data.expiry} onExpiry={setExpiry} />
+          {snapshot && data.live_reason && (
+            <p className="mt-3 text-small text-[var(--warning-ink)]">{data.live_reason} Showing the last chain WealthOS captured; paper trading needs a live session.</p>
+          )}
 
-      <Panel className="mt-5 overflow-hidden">
-        {failure ? <div className="p-6"><DataUnavailable failure={failure} /></div>
-          : loading && !data ? <div className="px-6"><Loading label="Loading the chain" /></div>
-            : data && <Table chain={data} greeks={greeks} />}
-      </Panel>
-      {data && <p className="mt-3 text-caption text-[var(--ink-faint)]">{data.note}</p>}
-    </div>
-  );
-}
-
-function Header({ chain, expiry, onExpiry, greeks, onGreeks }: {
-  chain: OptionChain; expiry: string; onExpiry: (e: string) => void; greeks: boolean; onGreeks: (v: boolean) => void;
-}) {
-  const stats: [string, string][] = [
-    ["PCR", chain.pcr?.toFixed(2) ?? "—"],
-    ["Max pain", num(chain.max_pain, 0)],
-    ["Support", num(chain.support, 0)],
-    ["Resistance", num(chain.resistance, 0)],
-    ["ATM IV", chain.atm_iv != null ? `${chain.atm_iv.toFixed(2)}%` : "—"],
-    ["Lot", String(chain.lot_size)],
-  ];
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-5">
-      <div>
-        <div className="flex items-baseline gap-3">
-          <span className="text-h3 font-semibold">{chain.underlying}</span>
-          <span className="tabular text-h2">{num(chain.spot)}</span>
-          <Change value={chain.spot_change_pct} className="text-body-lg" />
-          <SourceTag source="live" />
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {chain.expiries.map((e) => (
-            <button key={e} onClick={() => onExpiry(e)}
-              className={clsx("rounded-full border px-3.5 py-1.5 text-small", e === expiry
-                ? "border-[var(--ink-secondary)] bg-[var(--surface-3)] font-medium text-[var(--ink-primary)]"
-                : "border-[var(--hairline-strong)] text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")}>
-              {shortExpiry(e)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        {stats.map(([l, v]) => (
-          <div key={l}><div className="text-caption uppercase tracking-[0.08em] text-[var(--ink-muted)]">{l}</div><div className="tabular text-body-lg">{v}</div></div>
-        ))}
-        <label className="flex items-center gap-2 text-small text-[var(--ink-secondary)]">
-          <input type="checkbox" checked={greeks} onChange={(e) => onGreeks(e.target.checked)} className="accent-[var(--accent)]" /> Greeks
-        </label>
-      </div>
-    </div>
-  );
-}
-
-function Table({ chain, greeks }: { chain: OptionChain; greeks: boolean }) {
-  const ticket = useOrderTicket();
-  const maxOI = Math.max(...chain.rows.flatMap((r) => [r.ce.oi, r.pe.oi]), 1);
-  const open = (row: ChainRow, type: "CE" | "PE") => ticket.open({
-    instrument: "option", symbol: chain.underlying, side: "buy", option_type: type, strike: row.strike,
-    expiry: chain.expiry, quantity: 1, lot_size: chain.lot_size, ltp: type === "CE" ? row.ce.ltp : row.pe.ltp,
-  });
-  const callCols = greeks ? ["OI", "Δ", "Θ", "IV", "LTP"] : ["OI", "OI chg (day)", "Volume", "IV", "LTP", "Chg%"];
-  const putCols = [...callCols].reverse();
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[960px] text-small">
-        <thead>
-          <tr className="border-b border-[var(--hairline)] text-caption uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-            <th colSpan={callCols.length} className="py-2.5 text-center font-medium text-[var(--down)]">Calls</th>
-            <th className="py-2.5" />
-            <th colSpan={putCols.length} className="py-2.5 text-center font-medium text-[var(--up)]">Puts</th>
-          </tr>
-          <tr className="border-b border-[var(--hairline)] text-caption text-[var(--ink-muted)]">
-            {callCols.map((c) => <th key={`c${c}`} className="px-3 py-2 text-right font-normal">{c}</th>)}
-            <th className="bg-[var(--surface-2)] px-3 py-2 text-center font-semibold text-[var(--ink-secondary)]">Strike</th>
-            {putCols.map((c) => <th key={`p${c}`} className="px-3 py-2 text-left font-normal">{c}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {chain.rows.map((row, i) => {
-            const callITM = row.strike < chain.spot;
-            const putITM = row.strike > chain.spot;
-            const spotLineAfter = i < chain.rows.length - 1 && row.strike <= chain.spot && chain.rows[i + 1].strike > chain.spot;
-            const ce = row.ce, pe = row.pe;
-            const callCells = greeks
-              ? [oiShort(ce.oi), ce.delta.toFixed(2), ce.theta.toFixed(1), ce.iv.toFixed(1)]
-              : [oiShort(ce.oi), signedOI(ce.oi_change), oiShort(ce.volume), ce.iv.toFixed(1)];
-            const putCells = greeks
-              ? [pe.iv.toFixed(1), pe.theta.toFixed(1), pe.delta.toFixed(2), oiShort(pe.oi)]
-              : [pe.iv.toFixed(1), oiShort(pe.volume), signedOI(pe.oi_change), oiShort(pe.oi)];
-            return (
-              <Fragment key={row.strike}>
-                <tr className={clsx("border-b border-[var(--hairline)] hover:bg-[var(--surface-2)]", row.strike === chain.atm_strike && "font-medium")}>
-                  {callCells.map((v, j) => (
-                    <td key={j} className={clsx("tabular relative px-3 py-2 text-right", callITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}>
-                      {j === 0 && <span className="absolute inset-y-1.5 right-0 rounded-l bg-[color-mix(in_oklab,var(--down)_22%,transparent)]" style={{ width: `${(ce.oi / maxOI) * 100}%` }} />}
-                      <span className="relative">{v}</span>
-                    </td>
-                  ))}
-                  <td className={clsx("px-3 py-2 text-right", callITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}>
-                    <button onClick={() => open(row, "CE")} className="tabular rounded px-1.5 py-0.5 font-semibold hover:bg-[var(--buy)] hover:text-white" title={`Trade ${row.strike} CE`}>{num(ce.ltp)}</button>
-                  </td>
-                  {!greeks && <td className={clsx("px-3 py-2 text-right", callITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}><Change value={ce.change_pct} /></td>}
-
-                  <td className={clsx("tabular bg-[var(--surface-2)] px-3 py-2 text-center font-semibold", row.strike === chain.atm_strike && "text-[var(--accent)]")}>
-                    {row.strike}
-                  </td>
-
-                  {!greeks && <td className={clsx("px-3 py-2", putITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}><Change value={pe.change_pct} /></td>}
-                  <td className={clsx("px-3 py-2", putITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}>
-                    <button onClick={() => open(row, "PE")} className="tabular rounded px-1.5 py-0.5 font-semibold hover:bg-[var(--buy)] hover:text-white" title={`Trade ${row.strike} PE`}>{num(pe.ltp)}</button>
-                  </td>
-                  {putCells.map((v, j) => (
-                    <td key={j} className={clsx("tabular relative px-3 py-2", putITM && "bg-[color-mix(in_oklab,var(--accent)_6%,transparent)]")}>
-                      {j === putCells.length - 1 && <span className="absolute inset-y-1.5 left-0 rounded-r bg-[color-mix(in_oklab,var(--up)_22%,transparent)]" style={{ width: `${(pe.oi / maxOI) * 100}%` }} />}
-                      <span className="relative">{v}</span>
-                    </td>
-                  ))}
-                </tr>
-                {spotLineAfter && (
-                  <tr><td colSpan={callCols.length + putCols.length + 1} className="p-0">
-                    <div className="relative h-0 border-t border-dashed border-[var(--accent)]">
-                      <span className="tabular absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-caption font-semibold text-[var(--accent-ink)]">
-                        Spot {num(chain.spot)}
-                      </span>
-                    </div>
-                  </td></tr>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+            <TextTabs size="md" value={tab} onChange={setTab}
+              options={[{ value: "chain", label: "Chain" }, { value: "charts", label: "Charts" }, { value: "setups", label: "Setups" }]} />
+            {tab === "chain" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <select aria-label="View" value={view.name} onChange={(e) => { const v = [...PRESETS, ...custom].find((x) => x.name === e.target.value); if (v) pick(v); }}
+                  className="rounded-full border border-[var(--hairline-strong)] bg-[var(--surface-2)] px-3 py-1.5 text-small">
+                  {!PRESETS.some((p) => p.name === view.name) && !custom.some((c) => c.name === view.name) && <option value={view.name}>{view.name}</option>}
+                  <optgroup label="Presets">{PRESETS.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}</optgroup>
+                  {custom.length > 0 && <optgroup label="Saved">{custom.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+                </select>
+                <button onClick={saveCurrent} className="btn-ghost px-3 py-1.5 text-small"><Icon name="bookmark" size={14} /> Save view</button>
+                {!view.builtin && custom.some((c) => c.name === view.name) && (
+                  <button onClick={() => removeView(view.name)} className="rounded-full px-3 py-1.5 text-small text-[var(--ink-muted)] hover:text-[var(--down)]">Delete</button>
                 )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+                <label className="flex items-center gap-1.5 text-small text-[var(--ink-secondary)]">
+                  <input type="checkbox" checked={greeksOn} className="accent-[var(--accent)]"
+                    onChange={() => patch({ cols: greeksOn ? view.cols.filter((c) => !GREEKS.includes(c)) : [...view.cols.filter((c) => !GREEKS.includes(c)), ...GREEKS] })} /> Greeks
+                </label>
+                <label className="flex items-center gap-1.5 text-small text-[var(--ink-secondary)]">
+                  <input type="checkbox" checked={view.bars} className="accent-[var(--accent)]" onChange={() => patch({ bars: !view.bars })} /> OI bars
+                </label>
+                <div className="relative">
+                  <button onClick={() => setColsOpen((v) => !v)} aria-expanded={colsOpen} className="btn-ghost px-3 py-1.5 text-small"><Icon name="sliders" size={14} /> Columns</button>
+                  {colsOpen && (
+                    <div className="absolute right-0 top-[calc(100%+6px)] z-20 w-60 rounded-[var(--radius)] border border-[var(--hairline-strong)] bg-[var(--surface-1)] p-2 shadow-[var(--lift-3)]">
+                      {(Object.keys(COLUMNS) as ColKey[]).map((c) => (
+                        <label key={c} title={COLUMNS[c].help} className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 text-small hover:bg-[var(--surface-3)]">
+                          <input type="checkbox" checked={view.cols.includes(c)} onChange={() => toggleCol(c)} className="accent-[var(--accent)]" />
+                          {COLUMNS[c].label}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {tab === "chain" && (
+            <>
+              <div className="mt-4"><SignalFilter chain={data} selected={view.signals} mode={view.mode} onToggle={toggleSignal} onMode={(m) => patch({ mode: m })} /></div>
+              <Panel className="mt-4 overflow-hidden">
+                <SmartTable chain={data} rows={rows} cols={view.cols} bars={view.bars} />
+              </Panel>
+              <p className={clsx("mt-3 text-caption text-[var(--ink-faint)]")}>
+                {data.note} {data.gex_note} OI change is {data.change_basis}. Research, not advice; orders are paper only.
+              </p>
+            </>
+          )}
+          {tab === "charts" && <div className="mt-5"><SmartCharts chain={data} /></div>}
+          {tab === "setups" && <div className="mt-5"><Setups chain={data} /></div>}
+        </>
+      )}
     </div>
   );
 }
-
-const signedOI = (v: number) => `${v > 0 ? "+" : ""}${oiShort(v)}`;

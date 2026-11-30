@@ -18,6 +18,7 @@ from app.models.forward import ForwardScore
 from app.models.goal import Goal
 from app.models.holding import Holding
 from app.models.model_output import ModelOutput
+from app.models.options_snapshot import OptionChainSnapshot
 from app.models.paper import PaperAccount, PaperOrder, PaperPosition
 from app.models.saved_screen import SavedScreen
 from app.models.linked_account import AccountSyncRun, LinkedAccount
@@ -33,7 +34,7 @@ __all__ = [
     "LinkedAccount", "AccountSyncRun",
     "PaperAccount", "PaperOrder", "PaperPosition", "ChatThread", "ChatMessage", "SavedScreen",
     "UserSettings", "Memory", "BrokerCredential", "ForwardScore", "AutopilotSettings", "AutopilotRun",
-    "UserStrategy", "StrategyDeployment", "StrategyRun", "ApiToken",
+    "UserStrategy", "StrategyDeployment", "StrategyRun", "ApiToken", "OptionChainSnapshot",
     "AssetClass", "AssetStatus", "RiskTolerance", "TransactionType",
     "GoalType", "GoalStatus", "AlertType", "AlertSeverity", "ModelName",
     "LinkedAccountStatus", "SyncStatus",

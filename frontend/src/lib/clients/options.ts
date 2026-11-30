@@ -4,8 +4,9 @@ import type { Contract, Heatmap, MultiStrikeOI, OICrossovers, OptionCandles, Opt
 export const options = {
   expiries: (underlying: string) =>
     request<{ underlying: string; expiries: string[]; lot_size: number }>(`${V1}/options/expiries/${underlying}`),
-  chain: (underlying: string, expiry?: string | null, strikes = 15) =>
-    request<OptionChain>(`${V1}/options/chain/${underlying}${q({ expiry, strikes })}`),
+  /** `captured`: fall back to the last captured chain. Only for screens that label `source`. */
+  chain: (underlying: string, expiry?: string | null, strikes = 15, captured = false) =>
+    request<OptionChain>(`${V1}/options/chain/${underlying}${q({ expiry, strikes, captured: captured || undefined })}`),
   summary: (underlying: string, expiry?: string | null) =>
     request<OptionSummary>(`${V1}/options/summary/${underlying}${q({ expiry })}`),
   multiStrike: (underlying: string, strikes: number[], expiry?: string | null) =>

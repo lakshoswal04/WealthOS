@@ -228,7 +228,7 @@ function Card({ card, compact }: { card: ChatCard; compact: boolean }) {
     );
     case "ideas": return <IdeasCard card={card} />;
     case "option_summary": return (
-      <Shell title={`${card.underlying} options · ${shortExpiry(card.expiry)}`} aside={<SourceTag source="live" />}>
+      <Shell title={`${card.underlying} options · ${shortExpiry(card.expiry)}`} aside={<SourceTag source={card.source ?? "live"} capturedAt={card.captured_at} />}>
         <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
           <Fig label="Spot" value={num(card.spot)} sub={<Change value={card.spot_change_pct} />} />
           <Fig label="PCR" value={card.pcr?.toFixed(2) ?? "—"} />

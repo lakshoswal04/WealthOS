@@ -2,9 +2,10 @@
 
 import clsx from "clsx";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { trade, type OrderRequest, type PaperOrder } from "@/lib/trade-api";
+import { trade, type OrderRequest, type OrderType, type PaperOrder } from "@/lib/trade-api";
 import { inr, num, shortExpiry } from "@/lib/tfmt";
-import { Modal, SourceTag } from "./primitives";
+import { DepthLadder } from "./depth";
+import { Icon, Modal, SourceTag } from "./primitives";
 import { useSettings } from "./settings-context";
 
 export interface TicketSpec {
@@ -17,7 +18,7 @@ export interface TicketSpec {
   quantity?: number | null;       // shares, or lots for options
   lot_size?: number | null;
   ltp?: number | null;
-  order_type?: "market" | "limit";
+  order_type?: OrderType;
   limit_price?: number | null;
   tag?: string;
 }
@@ -63,8 +64,12 @@ function OrderTicket({ spec, onClose, onPlaced }: {
   const prefs = settings?.preferences;
   const [side, setSide] = useState(spec.side);
   const [qty, setQty] = useState(String(spec.quantity ?? (spec.instrument === "option" ? prefs?.default_lots : prefs?.default_quantity) ?? 1));
-  const [orderType, setOrderType] = useState<"market" | "limit">(spec.order_type ?? prefs?.default_order_type ?? "market");
+  const [orderType, setOrderType] = useState<OrderType>(spec.order_type ?? prefs?.default_order_type ?? "market");
   const [limit, setLimit] = useState(spec.limit_price ? String(spec.limit_price) : "");
+  const [trigger, setTrigger] = useState("");
+  const [depthOpen, setDepthOpen] = useState(false);
+  const needsLimit = orderType === "limit" || orderType === "sl";
+  const needsTrigger = orderType === "sl" || orderType === "sl-m";
   const [product, setProduct] = useState<"delivery" | "intraday">(prefs?.default_product ?? "delivery");
   const [ltp, setLtp] = useState<number | null>(spec.ltp ?? null);
   const [source, setSource] = useState<string | null>(spec.instrument === "option" ? "live" : null);
@@ -86,14 +91,15 @@ function OrderTicket({ spec, onClose, onPlaced }: {
   const lot = lotSize ?? 1;
   const n = Math.max(0, Math.floor(Number(qty) || 0));
   const units = isOption ? n * lot : n;
-  const price = orderType === "limit" && Number(limit) > 0 ? Number(limit) : ltp;
+  const price = needsLimit && Number(limit) > 0 ? Number(limit) : needsTrigger && Number(trigger) > 0 ? Number(trigger) : ltp;
   const value = price ? price * units : null;
 
   async function submit() {
     setBusy(true); setError(null); setResult(null);
     const order: OrderRequest = {
       instrument: spec.instrument, symbol: spec.symbol, side, order_type: orderType,
-      limit_price: orderType === "limit" ? Number(limit) : null,
+      limit_price: needsLimit ? Number(limit) : null,
+      trigger_price: needsTrigger ? Number(trigger) : null,
       tag: spec.tag ?? "manual",
       ...(isOption
         ? { lots: n, option_type: spec.option_type, strike: spec.strike, expiry: spec.expiry }
@@ -148,14 +154,24 @@ function OrderTicket({ spec, onClose, onPlaced }: {
         </label>
         <label className="block">
           <span className="mb-1 block text-caption text-[var(--ink-muted)]">Order type</span>
-          <select value={orderType} onChange={(e) => setOrderType(e.target.value as "market" | "limit")}
+          <select value={orderType} onChange={(e) => setOrderType(e.target.value as OrderType)} aria-label="Order type"
             className="w-full rounded-[var(--radius-sm)] border border-[var(--hairline-strong)] bg-[var(--surface-2)] px-3 py-2 text-body focus:outline-none">
             <option value="market">Market</option>
             <option value="limit">Limit</option>
+            <option value="sl">SL (stop-limit)</option>
+            <option value="sl-m">SL-M (stop-market)</option>
           </select>
         </label>
-        {orderType === "limit" && (
-          <label className="col-span-2 block">
+        {needsTrigger && (
+          <label className={clsx("block", orderType === "sl-m" && "col-span-2")}>
+            <span className="mb-1 block text-caption text-[var(--ink-muted)]">Trigger price</span>
+            <input value={trigger} onChange={(e) => setTrigger(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" aria-label="Trigger price"
+              placeholder={ltp ? (side === "sell" ? `below ${num(ltp)}` : `above ${num(ltp)}`) : ""}
+              className="tabular w-full rounded-[var(--radius-sm)] border border-[var(--hairline-strong)] bg-[var(--surface-2)] px-3 py-2 text-body focus:outline-none" />
+          </label>
+        )}
+        {needsLimit && (
+          <label className={clsx("block", orderType === "limit" && "col-span-2")}>
             <span className="mb-1 block text-caption text-[var(--ink-muted)]">Limit price</span>
             <input value={limit} onChange={(e) => setLimit(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal"
               placeholder={ltp ? num(ltp) : ""}
@@ -180,6 +196,18 @@ function OrderTicket({ spec, onClose, onPlaced }: {
         <span className="tabular text-body-lg">{value !== null ? inr(value) : "—"}</span>
       </div>
 
+      <button type="button" onClick={() => setDepthOpen((v) => !v)} aria-expanded={depthOpen}
+        className="mt-3 flex w-full items-center justify-between text-small text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+        <span>Market depth</span><Icon name="chevron" size={15} className={clsx("transition-transform", depthOpen && "rotate-180")} />
+      </button>
+      {depthOpen && (
+        <div className="mt-2">
+          <DepthLadder compact symbol={spec.symbol}
+            option={isOption && spec.option_type && spec.strike ? { option_type: spec.option_type, strike: spec.strike, expiry: spec.expiry ?? null } : null}
+            onPrice={(p) => { setLimit(String(p)); if (orderType === "market") setOrderType("limit"); }} />
+        </div>
+      )}
+
       {error && <p className="mt-3 rounded-[var(--radius-sm)] bg-[color-mix(in_oklab,var(--down)_12%,transparent)] px-3 py-2 text-small text-[var(--down)]">{error}</p>}
       {result && (
         <p className={clsx("mt-3 rounded-[var(--radius-sm)] px-3 py-2 text-small",
@@ -187,12 +215,14 @@ function OrderTicket({ spec, onClose, onPlaced }: {
             : result.status === "open" ? "bg-[var(--surface-3)] text-[var(--ink-secondary)]"
               : "bg-[color-mix(in_oklab,var(--down)_12%,transparent)] text-[var(--down)]")}>
           {result.status === "filled" && `Filled ${result.quantity} at ${inr(result.fill_price)}.`}
-          {result.status === "open" && `Limit order resting at ${inr(result.limit_price)}.`}
+          {result.status === "open" && (result.trigger_price
+            ? `Stop-loss waiting for ${inr(result.trigger_price)}${result.limit_price ? `, then a limit at ${inr(result.limit_price)}` : ", then a market order"}.`
+            : `Limit order resting at ${inr(result.limit_price)}.`)}
           {result.status === "rejected" && `Rejected: ${result.reject_reason}`}
         </p>
       )}
 
-      <button onClick={result ? onClose : submit} disabled={busy || (!result && (n <= 0 || (orderType === "limit" && !(Number(limit) > 0))))}
+      <button onClick={result ? onClose : submit} disabled={busy || (!result && (n <= 0 || (needsLimit && !(Number(limit) > 0)) || (needsTrigger && !(Number(trigger) > 0))))}
         className={clsx("mt-4 w-full rounded-full py-2.5 text-body font-semibold text-white transition-opacity disabled:opacity-50",
           result ? "bg-[var(--surface-4)]" : side === "buy" ? "bg-[var(--buy)] hover:opacity-90" : "bg-[var(--sell)] hover:opacity-90")}>
         {result ? "Done" : busy ? "Placing…" : `${side === "buy" ? "Buy" : "Sell"} ${n || ""} ${isOption ? (n === 1 ? "lot" : "lots") : ""}`.trim()}

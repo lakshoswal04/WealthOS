@@ -41,7 +41,8 @@ test("the AI proposes an order and places it only when confirmed", async ({ page
 });
 
 test("option screens ask for Upstox instead of showing numbers", async ({ page }) => {
-  for (const path of ["/market/option-chain", "/market/oi", "/market/unusual", "/tools/strategy-chart"]) {
+  // The Smart chain may show a labelled capture (smart-chain.spec covers it); these never may.
+  for (const path of ["/market/oi", "/market/unusual", "/tools/strategy-chart"]) {
     await page.goto(path);
     await expect(page.getByRole("link", { name: "Connect Upstox" }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/simulated|modelled/i)).toHaveCount(0);

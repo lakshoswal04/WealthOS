@@ -20,10 +20,12 @@ There is no broker. ``mode`` is always "paper", and the API says so.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -32,6 +34,8 @@ from app.models import PaperAccount, PaperOrder, PaperPosition, User
 from app.services import live_market_service as live
 from app.services import options_service
 from app.services.market_data import Feed, OptionsUnavailable, feed_for
+
+log = logging.getLogger("wealthos.paper")
 
 MAX_ORDER_VALUE = 50_000_000    # a fat-finger guard, not a risk model
 
@@ -151,12 +155,35 @@ def price(inst: Instrument, feed: Feed) -> dict:
 def account(db: Session, user: User) -> PaperAccount:
     acct = db.scalar(select(PaperAccount).where(PaperAccount.user_id == user.id))
     if acct is None:
+        # A page's first requests arrive together; whichever is first creates it.
         start = settings.paper_starting_cash
-        acct = PaperAccount(user_id=user.id, cash=start, starting_cash=start, realized_pnl=0)
-        db.add(acct)
+        db.execute(insert(PaperAccount).values(user_id=user.id, cash=start, starting_cash=start, realized_pnl=0)
+                   .on_conflict_do_nothing(index_elements=["user_id"]))
         db.commit()
-        db.refresh(acct)
+        acct = db.scalar(select(PaperAccount).where(PaperAccount.user_id == user.id))
     return acct
+
+
+_LOCK_SPACE = 7301          # namespaces the per-user advisory locks below
+
+
+def _lock(db: Session, user: User, wait: bool = True) -> bool:
+    """One order operation per user at a time, until this transaction ends.
+
+    Several requests and the scheduler can look at the same waiting order at
+    once; without this it could fill twice. ``wait=False`` gives up instead,
+    for checks another request is already doing. Cash, positions and orders
+    read before the lock are re-read after it.
+    """
+    account(db, user)        # may commit, which would release the lock: do it first
+    if wait:
+        db.execute(select(func.pg_advisory_xact_lock(_LOCK_SPACE, user.id)))
+    elif not db.scalar(select(func.pg_try_advisory_xact_lock(_LOCK_SPACE, user.id))):
+        return False
+    for obj in list(db.identity_map.values()):
+        if isinstance(obj, (PaperAccount, PaperPosition, PaperOrder)) and not db.is_modified(obj):
+            db.expire(obj)
+    return True
 
 
 def _positions(db: Session, user: User) -> list[PaperPosition]:
@@ -171,6 +198,7 @@ def margin_used(positions: list[PaperPosition]) -> float:
 
 
 def reset(db: Session, user: User) -> PaperAccount:
+    _lock(db, user)
     for model in (PaperOrder, PaperPosition):
         for row in db.scalars(select(model).where(model.user_id == user.id)):
             db.delete(row)
@@ -190,7 +218,8 @@ def place_order(db: Session, user: User, *, instrument: str, symbol: str, side: 
                 order_type: str = "market", limit_price: float | None = None,
                 product: str | None = None, option_type: str | None = None,
                 strike: float | None = None, expiry: str | None = None,
-                tag: str = "manual", feed: Feed | None = None) -> PaperOrder:
+                tag: str = "manual", feed: Feed | None = None,
+                trigger_price: float | None = None) -> PaperOrder:
     """Validate, record and (if marketable) fill an order.
 
     A rejected order is still recorded, with its reason, so the order book
@@ -198,8 +227,8 @@ def place_order(db: Session, user: User, *, instrument: str, symbol: str, side: 
     """
     if side not in {"buy", "sell"}:
         raise OrderRejected("Side must be buy or sell.")
-    if order_type not in {"market", "limit"}:
-        raise OrderRejected("Order type must be market or limit.")
+    if order_type not in ORDER_TYPES:
+        raise OrderRejected("Order type must be market, limit, SL or SL-M.")
     inst = resolve(instrument, symbol, option_type, strike, expiry)
 
     if inst.instrument == "option":
@@ -214,8 +243,10 @@ def place_order(db: Session, user: User, *, instrument: str, symbol: str, side: 
             raise OrderRejected("Stock orders are delivery or intraday.")
     if not quantity or quantity <= 0:
         raise OrderRejected("Quantity must be a positive whole number.")
-    if order_type == "limit" and (limit_price is None or limit_price <= 0):
+    if order_type in ("limit", "sl") and (limit_price is None or limit_price <= 0):
         raise OrderRejected("A limit order needs a positive limit price.")
+    if order_type in ("sl", "sl-m") and (trigger_price is None or trigger_price <= 0):
+        raise OrderRejected("A stop-loss order needs a positive trigger price.")
 
     feed = feed or feed_for(db, user)
     quote = price(inst, feed)
@@ -223,14 +254,20 @@ def place_order(db: Session, user: User, *, instrument: str, symbol: str, side: 
         raise OrderRejected(f"{inst.symbol} has expired.")
     if quote["ltp"] * quantity > MAX_ORDER_VALUE:
         raise OrderRejected("Order value exceeds the ₹5 crore per-order limit.")
+    if order_type in ("sl", "sl-m"):
+        _check_stop(side, order_type, trigger_price, limit_price, quote["ltp"])
 
+    _lock(db, user)
     order = PaperOrder(
         user_id=user.id, instrument=inst.instrument, symbol=inst.symbol,
         underlying=inst.underlying, option_type=inst.option_type, strike=inst.strike,
         expiry=inst.expiry, side=side, quantity=int(quantity), order_type=order_type,
-        limit_price=limit_price, product=product, status="open", tag=tag[:48],
-        price_source=quote["source"],
+        limit_price=limit_price if order_type in ("limit", "sl") else None,
+        trigger_price=trigger_price if order_type in ("sl", "sl-m") else None,
+        product=product, status="open", tag=tag[:48],
+        price_source=quote["source"], events=[],
     )
+    _event(order, "placed", _describe(order) + f" at LTP ₹{quote['ltp']:,.2f}")
     db.add(order)
     db.flush()
 
@@ -238,15 +275,57 @@ def place_order(db: Session, user: User, *, instrument: str, symbol: str, side: 
     if fill_at is not None:
         try:
             _fill(db, user, order, inst, fill_at, feed)
+            _event(order, "filled", f"Filled {order.quantity} at ₹{order.fill_price:,.2f}")
         except OrderRejected as exc:
             order.status, order.reject_reason = "rejected", str(exc)
+            _event(order, "rejected", str(exc))
+    elif order.order_type in ("sl", "sl-m"):
+        _event(order, "waiting", f"Waiting for the price to {'rise to' if order.side == 'buy' else 'fall to'} ₹{order.trigger_price:,.2f}")
     db.commit()
     db.refresh(order)
     return order
 
 
+ORDER_TYPES = {"market", "limit", "sl", "sl-m"}
+ORDER_TYPE_LABELS = {"market": "Market", "limit": "Limit", "sl": "SL", "sl-m": "SL-M"}
+
+
+def _check_stop(side: str, order_type: str, trigger: float, limit: float | None, ltp: float) -> None:
+    """Broker-style checks: a stop sits on the far side of the price, and an SL's limit beyond its trigger."""
+    if side == "sell" and trigger >= ltp:
+        raise OrderRejected(f"A sell stop-loss trigger must be below the last price (₹{ltp:,.2f}).")
+    if side == "buy" and trigger <= ltp:
+        raise OrderRejected(f"A buy stop-loss trigger must be above the last price (₹{ltp:,.2f}).")
+    if order_type == "sl" and limit is not None:
+        if side == "sell" and limit > trigger:
+            raise OrderRejected("For a sell SL order the limit price must be at or below the trigger.")
+        if side == "buy" and limit < trigger:
+            raise OrderRejected("For a buy SL order the limit price must be at or above the trigger.")
+
+
+def _event(order: PaperOrder, status: str, note: str) -> None:
+    order.events = [*(order.events or []), {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                            "status": status, "note": note}]
+
+
+def _describe(order: PaperOrder) -> str:
+    bits = [f"{ORDER_TYPE_LABELS.get(order.order_type, order.order_type)} {order.side} {order.quantity}"]
+    if order.trigger_price:
+        bits.append(f"trigger ₹{order.trigger_price:,.2f}")
+    if order.limit_price:
+        bits.append(f"limit ₹{order.limit_price:,.2f}")
+    return ", ".join(bits)
+
+
 def _marketable_price(order: PaperOrder, ltp: float) -> float | None:
-    if order.order_type == "market":
+    """The price this order fills at now, or None. Triggers a stop whose price has been crossed."""
+    if order.order_type in ("sl", "sl-m") and order.triggered_at is None:
+        crossed = ltp >= order.trigger_price if order.side == "buy" else ltp <= order.trigger_price
+        if not crossed:
+            return None
+        order.triggered_at = datetime.now(timezone.utc)
+        _event(order, "triggered", f"Price ₹{ltp:,.2f} crossed the trigger ₹{order.trigger_price:,.2f}")
+    if order.order_type in ("market", "sl-m"):
         return ltp
     if order.side == "buy" and ltp <= order.limit_price:
         return ltp
@@ -326,6 +405,7 @@ def _fill(db: Session, user: User, order: PaperOrder, inst: Instrument, fill: fl
 
 
 def cancel_order(db: Session, user: User, order_id: int) -> PaperOrder | None:
+    _lock(db, user)
     order = db.scalar(select(PaperOrder).where(PaperOrder.id == order_id,
                                                PaperOrder.user_id == user.id))
     if order is None:
@@ -333,18 +413,69 @@ def cancel_order(db: Session, user: User, order_id: int) -> PaperOrder | None:
     if order.status != "open":
         raise OrderRejected(f"Only open orders can be cancelled; this one is {order.status}.")
     order.status = "cancelled"
+    _event(order, "cancelled", "Cancelled by you")
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+def modify_order(db: Session, user: User, order_id: int, *, quantity: int | None = None,
+                 limit_price: float | None = None, trigger_price: float | None = None,
+                 feed: Feed | None = None) -> PaperOrder | None:
+    """Change an open order's quantity, limit or trigger; it may fill at once at the new terms."""
+    _lock(db, user)
+    order = db.scalar(select(PaperOrder).where(PaperOrder.id == order_id, PaperOrder.user_id == user.id))
+    if order is None:
+        return None
+    if order.status != "open":
+        raise OrderRejected(f"Only open orders can be modified; this one is {order.status}.")
+    if order.order_type == "market":
+        raise OrderRejected("A market order cannot be modified.")
+    inst = _from_row(order)
+    if quantity is not None:
+        if quantity <= 0:
+            raise OrderRejected("Quantity must be a positive whole number.")
+        if inst.instrument == "option" and quantity % inst.lot_size:
+            raise OrderRejected(f"{inst.underlying} options trade in lots of {inst.lot_size}.")
+    new_limit = limit_price if limit_price is not None else order.limit_price
+    new_trigger = trigger_price if trigger_price is not None else order.trigger_price
+    if order.order_type in ("limit", "sl") and (new_limit is None or new_limit <= 0):
+        raise OrderRejected("A limit order needs a positive limit price.")
+    feed = feed or feed_for(db, user)
+    quote = price(inst, feed)
+    if order.order_type in ("sl", "sl-m") and order.triggered_at is None:
+        _check_stop(order.side, order.order_type, new_trigger, new_limit if order.order_type == "sl" else None, quote["ltp"])
+    before = _describe(order)
+    if quantity is not None:
+        order.quantity = int(quantity)
+    if order.order_type in ("limit", "sl"):
+        order.limit_price = new_limit
+    if order.order_type in ("sl", "sl-m"):
+        order.trigger_price = new_trigger
+    _event(order, "modified", f"{before} → {_describe(order)}")
+    at = _marketable_price(order, quote["ltp"])
+    if at is not None:
+        try:
+            fill = order.limit_price if order.order_type in ("limit", "sl") else at
+            _fill(db, user, order, inst, min(fill, at) if order.side == "buy" else max(fill, at), feed)
+            _event(order, "filled", f"Filled {order.quantity} at ₹{order.fill_price:,.2f}")
+        except OrderRejected as exc:
+            order.status, order.reject_reason = "rejected", str(exc)
+            _event(order, "rejected", str(exc))
     db.commit()
     db.refresh(order)
     return order
 
 
 def process_open_orders(db: Session, user: User, feed: Feed | None = None) -> int:
-    """Fill any resting limit order the price has now reached."""
+    """Fill any resting limit or triggered stop order the price has now reached."""
     filled = 0
-    open_orders = list(db.scalars(select(PaperOrder).where(PaperOrder.user_id == user.id,
-                                                           PaperOrder.status == "open")))
-    if not open_orders:
+    waiting = select(PaperOrder).where(PaperOrder.user_id == user.id, PaperOrder.status == "open")
+    if db.scalar(waiting.limit(1)) is None:
         return 0
+    if not _lock(db, user, wait=False):
+        return 0                                  # another request is already checking them
+    open_orders = list(db.scalars(waiting))
     feed = feed or feed_for(db, user)
     for order in open_orders:
         inst = _from_row(order)
@@ -354,18 +485,38 @@ def process_open_orders(db: Session, user: User, feed: Feed | None = None) -> in
             continue
         if quote.get("expired"):
             order.status, order.reject_reason = "cancelled", "Expired before it filled."
+            _event(order, "cancelled", "The contract expired before the order filled")
             continue
         at = _marketable_price(order, quote["ltp"])
         if at is None:
             continue
-        # A resting limit fills at its limit, not at a better price it never saw.
+        # A resting limit fills at its limit, not at a better price it never saw;
+        # a triggered SL-M fills at the market.
+        fill = at if order.order_type == "sl-m" else order.limit_price
         try:
-            _fill(db, user, order, inst, order.limit_price, feed)
+            _fill(db, user, order, inst, fill, feed)
+            _event(order, "filled", f"Filled {order.quantity} at ₹{order.fill_price:,.2f}")
             filled += 1
         except OrderRejected as exc:
             order.status, order.reject_reason = "rejected", str(exc)
+            _event(order, "rejected", str(exc))
     db.commit()
     return filled
+
+
+def process_all_open_orders(db: Session) -> dict:
+    """Check every user's waiting limit and stop orders (the scheduler, so they act with no page open)."""
+    ids = list(db.scalars(select(PaperOrder.user_id).where(PaperOrder.status == "open").distinct()))
+    filled = 0
+    for user_id in ids:
+        try:
+            user = db.get(User, user_id)
+            if user is not None:
+                filled += process_open_orders(db, user)
+        except Exception as exc:  # noqa: BLE001 - one user's failure must not stop the others
+            db.rollback()
+            log.warning("open orders for user %s failed: %s", user_id, exc)
+    return {"users": len(ids), "filled": filled}
 
 
 def settle_expired(db: Session, user: User) -> int:
@@ -376,6 +527,10 @@ def settle_expired(db: Session, user: User) -> int:
     """
     today = live.now_ist().date()
     settled = 0
+    if not any(p.instrument == "option" and p.expiry is not None and p.expiry < today for p in _positions(db, user)):
+        return 0
+    if not _lock(db, user, wait=False):
+        return 0                                  # another request is already settling
     for pos in _positions(db, user):
         if pos.instrument != "option" or pos.expiry is None or pos.expiry >= today:
             continue
@@ -556,7 +711,10 @@ def order_dict(o: PaperOrder) -> dict:
         "id": o.id, "symbol": o.symbol, "instrument": o.instrument, "underlying": o.underlying,
         "option_type": o.option_type, "strike": o.strike,
         "expiry": str(o.expiry) if o.expiry else None, "side": o.side, "quantity": o.quantity,
-        "order_type": o.order_type, "limit_price": o.limit_price, "product": o.product,
+        "order_type": o.order_type, "order_type_label": ORDER_TYPE_LABELS.get(o.order_type, o.order_type),
+        "limit_price": o.limit_price, "trigger_price": o.trigger_price,
+        "triggered_at": o.triggered_at.isoformat() if o.triggered_at else None,
+        "events": o.events or [], "product": o.product,
         "status": o.status, "fill_price": o.fill_price, "reject_reason": o.reject_reason,
         "tag": o.tag, "tag_label": _tag_label(o.tag), "price_source": o.price_source,
         "created_at": o.created_at.isoformat() if o.created_at else None,

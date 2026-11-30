@@ -131,6 +131,7 @@ class Feed:
         from app.integrations.upstox.instruments import INDEX_KEYS
 
         key = INDEX_KEYS[underlying]
+        self.require()            # a disconnected session must not be served from the cache
         return _cached((self.user_id, "chain", underlying, expiry.isoformat()), 10.0,
                        lambda: self._call(lambda c: c.option_chain(key, expiry.isoformat())))
 

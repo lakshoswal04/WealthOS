@@ -19,8 +19,9 @@ class OrderIn(BaseModel):
     side: Literal["buy", "sell"]
     quantity: int | None = Field(default=None, gt=0, le=1_000_000)
     lots: int | None = Field(default=None, gt=0, le=500)
-    order_type: Literal["market", "limit"] = "market"
+    order_type: Literal["market", "limit", "sl", "sl-m"] = "market"
     limit_price: float | None = Field(default=None, gt=0)
+    trigger_price: float | None = Field(default=None, gt=0)
     product: Literal["delivery", "intraday"] | None = None
     option_type: Literal["CE", "PE"] | None = None
     strike: float | None = Field(default=None, gt=0)
@@ -63,6 +64,35 @@ def place(payload: OrderIn, user: CurrentUser, db: DbSession) -> dict:
     except paper.OrderRejected as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return paper.order_dict(order)
+
+
+class OrderChange(BaseModel):
+    quantity: int | None = Field(default=None, gt=0, le=1_000_000)
+    limit_price: float | None = Field(default=None, gt=0)
+    trigger_price: float | None = Field(default=None, gt=0)
+
+
+@router.patch("/orders/{order_id}")
+def modify(order_id: int, payload: OrderChange, user: CurrentUser, db: DbSession) -> dict:
+    """Change an open limit or stop-loss order; it may fill at once at the new terms."""
+    try:
+        order = paper.modify_order(db, user, order_id, **payload.model_dump())
+    except paper.OrderRejected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return paper.order_dict(order)
+
+
+@router.get("/trades")
+def trades(user: CurrentUser, db: DbSession, limit: int = Query(200, ge=1, le=500)) -> dict:
+    """Executed fills, newest first: the trade book."""
+    rows = [o for o in paper.orders(db, user, 500) if o["status"] == "filled"][:limit]
+    for o in rows:
+        o["value"] = round((o["fill_price"] or 0) * o["quantity"], 2)
+    return {"trades": rows, "total": len(rows),
+            "bought": round(sum(o["value"] for o in rows if o["side"] == "buy"), 2),
+            "sold": round(sum(o["value"] for o in rows if o["side"] == "sell"), 2)}
 
 
 @router.post("/orders/{order_id}/cancel")

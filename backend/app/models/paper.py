@@ -14,6 +14,7 @@ from sqlalchemy import (
     BigInteger, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer,
     Numeric, String, UniqueConstraint, func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -58,8 +59,13 @@ class PaperOrder(Base):
 
     side: Mapped[str] = mapped_column(String(4), nullable=False)          # buy | sell
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)        # units, not lots
-    order_type: Mapped[str] = mapped_column(String(8), nullable=False)    # market | limit
+    order_type: Mapped[str] = mapped_column(String(8), nullable=False)    # market | limit | sl | sl-m
     limit_price: Mapped[float | None] = mapped_column(Float)
+    # Stop orders (sl, sl-m) wait for the price to cross this before they act.
+    trigger_price: Mapped[float | None] = mapped_column(Float)
+    triggered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The order's life, oldest first: [{"at": iso, "status": ..., "note": ...}].
+    events: Mapped[list | None] = mapped_column(JSONB)
     # delivery (equity held overnight) | intraday | nrml (F&O)
     product: Mapped[str] = mapped_column(String(10), nullable=False)
     status: Mapped[str] = mapped_column(String(10), nullable=False)       # open|filled|cancelled|rejected

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/trade/app-shell";
 import { CandleChart, type CandleChartHandle, type Overlays, type PriceLineSpec } from "@/components/trade/candle-chart";
+import { DepthLadder } from "@/components/trade/depth";
 import { useOrderTicket } from "@/components/trade/order-ticket";
 import { Change, DataUnavailable, Icon, Loading, SourceTag } from "@/components/trade/primitives";
 import {
@@ -21,7 +22,7 @@ const RANGES = ["1D", "5D", "1M", "3M", "1Y"] as const;
 const INTERVALS = ["1m", "5m", "15m", "1h", "1D"] as const;
 type Range = (typeof RANGES)[number];
 type Interval = (typeof INTERVALS)[number];
-type PanelKey = "ai" | "watchlist" | "chain" | "alerts" | "strategies" | "positions" | "oi";
+type PanelKey = "ai" | "watchlist" | "chain" | "depth" | "alerts" | "strategies" | "positions" | "oi";
 
 /** How far back each range opens the chart; older bars stay a scroll away. */
 const RANGE_SECONDS: Record<Range, number> = { "1D": 86_400, "5D": 7 * 86_400, "1M": 31 * 86_400, "3M": 92 * 86_400, "1Y": 366 * 86_400 };
@@ -161,7 +162,7 @@ function Terminal() {
 
         <div className="ml-auto flex items-center gap-1 lg:ml-6">
           <button onClick={() => setHideMoney((v) => !v)} aria-label="Hide amounts" className="rounded-full p-2.5 text-[var(--ink-secondary)] hover:bg-[var(--surface-3)]"><Icon name="eyeOff" size={19} /></button>
-          <Link href="/portfolio" className="rounded-full px-3 py-2 text-body-lg text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Orders</Link>
+          <Link href="/portfolio?view=orders" className="rounded-full px-3 py-2 text-body-lg text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Orders</Link>
           <span className="whitespace-nowrap px-2 text-body-lg text-[var(--ink-secondary)]">P&amp;L <span className={clsx("tabular", !hideMoney && tone(pnl))}>{hideMoney ? "••••" : inrSigned(pnl ?? 0)}</span></span>
         </div>
       </header>
@@ -282,6 +283,7 @@ function Terminal() {
             {panel === "alerts" && <AlertsPanel symbol={symbol} ltp={q?.ltp ?? null} alerts={alerts} persist={persist} onClose={() => setPanel(null)} />}
             {panel === "strategies" && <StrategiesPanel symbol={symbol} onClose={() => setPanel(null)} />}
             {panel === "positions" && <PositionsPanel onPick={setSymbol} onClose={() => setPanel(null)} />}
+            {panel === "depth" && <DepthPanel symbol={symbol} chain={isIndex ? chain.data : null} isIndex={isIndex} onClose={() => setPanel(null)} />}
             {panel === "oi" && (isIndex ? <OIPanel chain={chain.data} failure={chain.failure} onClose={() => setPanel(null)} /> : <NotIndex onClose={() => setPanel(null)} what="Open interest" />)}
           </aside>
         )}
@@ -289,7 +291,7 @@ function Terminal() {
         {/* ── right rail ── */}
         <nav className="hidden w-[92px] shrink-0 flex-col items-center gap-1 border-l border-[var(--hairline)] py-3 lg:flex">
           {([
-            ["ai", "AI analysis", "sparkle"], ["watchlist", "Watchlist", "bookmark"], ["chain", "Option chain", "grid"],
+            ["ai", "AI analysis", "sparkle"], ["watchlist", "Watchlist", "bookmark"], ["chain", "Option chain", "grid"], ["depth", "Depth", "layers"],
             ["alerts", "Alerts", "alarm"], ["strategies", "Strategies", "target"], ["positions", "Positions", "briefcase"], ["oi", "OI", "bars"],
           ] as const).map(([key, label, icon]) => (
             <button key={key} onClick={() => setPanel(panel === key ? null : key)}
@@ -459,4 +461,54 @@ function historyLabel(bars: { time: number }[]) {
   if (days < 45) return `${Math.max(1, Math.round(days))} days`;
   if (days < 540) return `${Math.round(days / 30)} months`;
   return `${(days / 365).toFixed(days < 3650 ? 1 : 0)} years`;
+}
+
+/**
+ * The best five bids and offers (Upstox). An index has no book of its own, so
+ * on an index this shows one of its option contracts, starting at the money.
+ */
+function DepthPanel({ symbol, chain, isIndex, onClose }: { symbol: string; chain: OptionChain | null; isIndex: boolean; onClose: () => void }) {
+  const ticket = useOrderTicket();
+  const [type, setType] = useState<"CE" | "PE">("CE");
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => { setPicked(null); }, [symbol]);
+  const strike = picked ?? chain?.atm_strike ?? null;
+  const option = isIndex && chain && strike != null ? { option_type: type, strike, expiry: chain.expiry } : null;
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-3.5">
+        <div className="text-body font-semibold">Market depth · {symbol}</div>
+        <button onClick={onClose} aria-label="Close" className="text-[var(--ink-muted)]"><Icon name="x" size={16} /></button>
+      </div>
+      <div className="overflow-y-auto p-5">
+        {isIndex && chain && (
+          <div className="mb-4 flex gap-2">
+            <select aria-label="Strike" value={strike ?? ""} onChange={(e) => setPicked(Number(e.target.value))}
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline-strong)] bg-[var(--surface-2)] px-3 py-1.5 text-small">
+              {chain.rows.map((r) => <option key={r.strike} value={r.strike}>{r.strike}{r.strike === chain.atm_strike ? " · at the money" : ""}</option>)}
+            </select>
+            {(["CE", "PE"] as const).map((t) => (
+              <button key={t} onClick={() => setType(t)} aria-pressed={type === t}
+                className={clsx("rounded-full border px-3 py-1 text-small", type === t ? "border-[rgb(52_211_153/0.5)] bg-[var(--accent-wash)]" : "border-[var(--hairline-strong)] text-[var(--ink-muted)]")}>
+                {t === "CE" ? "Call" : "Put"}
+              </button>
+            ))}
+          </div>
+        )}
+        {isIndex && !option ? (
+          <p className="text-small text-[var(--ink-muted)]">An index has no order book of its own. Its option contracts appear here when Upstox is connected.</p>
+        ) : (
+          <DepthLadder symbol={symbol} option={option}
+            onPrice={(p) => ticket.open(option && chain
+              ? { instrument: "option", symbol, side: "buy", option_type: type, strike: option.strike, expiry: chain.expiry, quantity: 1, lot_size: chain.lot_size, order_type: "limit", limit_price: p }
+              : { instrument: "equity", symbol, side: "buy", order_type: "limit", limit_price: p })} />
+        )}
+        <p className="mt-4 text-caption leading-relaxed text-[var(--ink-muted)]">
+          The top five bids and offers on the exchange, refreshed every few seconds. Click a price to place a paper limit order there.
+          Paper orders fill at the last traded price; they never join this queue.
+        </p>
+      </div>
+    </div>
+  );
 }

@@ -12,6 +12,6 @@ export const research = {
     request<{ pairs: PairHit[]; checked: number }>(`${V1}/tools/pairs/screen${q({ min_correlation: minCorrelation, min_abs_z: minAbsZ })}`),
   payoff: (underlying: string, expiry: string | null, legs: PayoffLeg[]) =>
     post<Payoff>(`${V1}/tools/strategy/payoff`, { underlying, expiry, legs }),
-  wizard: (underlying: string, view: string, expiry?: string | null) =>
-    request<Payoff>(`${V1}/tools/strategy/wizard${q({ underlying, view, expiry })}`),
+  wizard: (underlying: string, view: string, expiry?: string | null, captured = false) =>
+    request<Payoff>(`${V1}/tools/strategy/wizard${q({ underlying, view, expiry, captured: captured || undefined })}`),
 };

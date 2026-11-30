@@ -5,7 +5,8 @@ Every 15 minutes it:
 1. appends any new closes to the analytics prices (``price_refresh``);
 2. records the forward test's scores for new sessions;
 3. runs every enabled Autopilot whose rebalance is due;
-4. runs every deployed strategy that has not yet acted on the latest close.
+4. runs every deployed strategy that has not yet acted on the latest close;
+5. checks every waiting limit and stop-loss paper order against the price.
 
 Each step is idempotent and only ever acts on completed sessions (bars
 final after 16:00 IST), so running it often costs nothing and a restart
@@ -28,11 +29,14 @@ _stop = threading.Event()
 
 
 def tick() -> dict:
-    from app.services import autopilot_service, forward_test_service, price_refresh, strategy_service
+    from app.services import (
+        autopilot_service, forward_test_service, paper_trading_service, price_refresh, strategy_service,
+    )
 
     out: dict = {}
     steps = (("prices", price_refresh.refresh), ("forward_test", forward_test_service.catch_up),
-             ("autopilot", autopilot_service.run_due), ("strategies", strategy_service.run_due))
+             ("autopilot", autopilot_service.run_due), ("strategies", strategy_service.run_due),
+             ("orders", paper_trading_service.process_all_open_orders))
     for name, step in steps:
         with SessionLocal() as db:
             try:
