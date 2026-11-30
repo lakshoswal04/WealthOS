@@ -49,8 +49,10 @@ const vwap = (bars: Bar[]) => {
 
 export const CandleChart = forwardRef<CandleChartHandle, {
   bars: Bar[]; kind?: "candles" | "line"; overlays?: Overlays; priceLines?: PriceLineSpec[];
+  /** Open zoomed to bars from this UNIX time onward (the rest stays a scroll away); re-applied when `viewKey` changes. */
+  viewFrom?: number | null; viewKey?: string;
   volume?: boolean; label?: string; compact?: boolean; intraday?: boolean;
-}>(function CandleChart({ bars, kind = "candles", overlays = {}, priceLines = [], volume = true, label, compact = false, intraday = true }, ref) {
+}>(function CandleChart({ bars, kind = "candles", overlays = {}, priceLines = [], volume = true, label, compact = false, intraday = true, viewFrom = null, viewKey }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const main = useRef<ISeriesApi<"Candlestick"> | ISeriesApi<"Line"> | null>(null);
@@ -58,6 +60,7 @@ export const CandleChart = forwardRef<CandleChartHandle, {
   const lines = useRef<ISeriesApi<"Line">[]>([]);
   const plines = useRef<IPriceLine[]>([]);
   const fitted = useRef(false);
+  const viewed = useRef<string | null>(null);
   const [legend, setLegend] = useState<Bar | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -94,6 +97,7 @@ export const CandleChart = forwardRef<CandleChartHandle, {
     });
     chart.current = c;
     fitted.current = false;
+    viewed.current = null;
     return () => { c.remove(); chart.current = null; main.current = null; vol.current = null; lines.current = []; plines.current = []; };
   }, [kind, volume, compact, intraday]);
 
@@ -132,8 +136,19 @@ export const CandleChart = forwardRef<CandleChartHandle, {
       lineStyle: p.dashed === false ? LineStyle.Solid : LineStyle.Dashed, axisLabelVisible: true,
     }));
 
-    if (!fitted.current && bars.length) { c.timeScale().fitContent(); fitted.current = true; }
-  }, [bars, kind, overlays.sma20, overlays.sma50, overlays.ema9, overlays.ema21, overlays.vwap, priceLines]);
+    if (bars.length && viewKey !== undefined && viewed.current !== viewKey) {
+      // Everything is loaded; open on the chosen window and leave the rest a scroll or pinch away.
+      let from = 0;
+      if (viewFrom != null) {
+        const i = bars.findIndex((b) => b.time >= viewFrom);
+        from = i < 0 ? 0 : i;
+      }
+      from = Math.max(0, Math.min(from, bars.length - 40));     // never fewer than ~40 bars on screen
+      c.timeScale().setVisibleLogicalRange({ from: from - 0.5, to: bars.length - 1 + 4 });
+      viewed.current = viewKey;
+      fitted.current = true;
+    } else if (!fitted.current && bars.length) { c.timeScale().fitContent(); fitted.current = true; }
+  }, [bars, kind, overlays.sma20, overlays.sma50, overlays.ema9, overlays.ema21, overlays.vwap, priceLines, viewFrom, viewKey]);
 
   const last = legend ?? bars[bars.length - 1];
   const upBar = last ? last.close >= last.open : true;

@@ -37,14 +37,13 @@ PROVIDER = "upstox"
 STATE_TTL = timedelta(minutes=10)
 STATE_AUDIENCE = "wealthos:upstox-login"
 
+# Upstox is handled here (it also feeds live option chains and quotes);
+# Zerodha, Dhan and Groww connect through broker_connect_service and import holdings.
 SUPPORTED = {
+    "zerodha": {"name": "Zerodha", "supported": True},
+    "groww": {"name": "Groww", "supported": True},
+    "dhan": {"name": "Dhan", "supported": True},
     "upstox": {"name": "Upstox", "supported": True},
-    "zerodha": {"name": "Zerodha", "supported": False,
-                "reason": "Kite Connect needs a paid API subscription; this build connects Upstox only."},
-    "groww": {"name": "Groww", "supported": False,
-              "reason": "Not integrated yet; this build connects Upstox only."},
-    "dhan": {"name": "Dhan", "supported": False,
-             "reason": "Dhan's option-chain data needs a paid data plan; this build connects Upstox only."},
 }
 
 
@@ -198,11 +197,20 @@ def status(db: Session, user: User) -> dict:
 
 
 def brokers(db: Session, user: User) -> list[dict]:
+    from app.services import broker_connect_service as other
+
     out = []
     for key, spec in SUPPORTED.items():
         item = {"broker": key, **spec}
         if key == PROVIDER:
             item.update(status(db, user))
+            item.update({"login": "redirect", "token_paste": False, "needs_client_id": False,
+                         "console_url": "https://account.upstox.com/developer/apps",
+                         "docs_url": "https://upstox.com/developer/api-documentation/",
+                         "setup_note": "Upstox developer apps are free. A connected Upstox account also powers "
+                                       "live option chains, open interest and real-time prices."})
+        else:
+            item.update(other.status(db, user, key))
         out.append(item)
     return out
 

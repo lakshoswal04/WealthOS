@@ -338,7 +338,7 @@ class YahooProvider:
 
         yahoo_interval = INTERVALS[interval][0]
         # Yahoo honours named periods for daily bars; "366d" comes back padded.
-        daily_period = {"1D": "5d", "5D": "5d", "1M": "1mo", "3M": "3mo", "1Y": "1y", "5Y": "5y"}[range_]
+        daily_period = {"1D": "5d", "5D": "5d", "1M": "1mo", "3M": "3mo", "1Y": "1y", "5Y": "5y", "MAX": "10y"}[range_]
         period = f"{days}d" if interval != "1D" else daily_period
         hist = yf.Ticker(yahoo_ticker(symbol)).history(period=period, interval=yahoo_interval, auto_adjust=False)
         if hist.empty:
@@ -491,9 +491,11 @@ def movers(kind: str = "gainers", limit: int = 10, feed=None) -> list[dict]:
 # interval -> (Yahoo interval, longest range Yahoo serves at that interval)
 INTERVALS = {
     "1m": ("1m", 7), "5m": ("5m", 59), "15m": ("15m", 59),
-    "1h": ("60m", 729), "1D": ("1d", 3650),
+    "1h": ("60m", 365), "1D": ("1d", 3650),
 }
-RANGES = {"1D": 1, "5D": 5, "1M": 31, "3M": 92, "1Y": 366, "5Y": 1830}
+# "MAX" asks for as much history as the bar size allows (the clamp above):
+# the chart loads it all and zooms to the range the user picked.
+RANGES = {"1D": 1, "5D": 5, "1M": 31, "3M": 92, "1Y": 366, "5Y": 1830, "MAX": 3650}
 
 _candle_cache: dict[tuple, tuple[float, dict]] = {}
 _candle_lock = threading.Lock()

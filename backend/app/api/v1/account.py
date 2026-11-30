@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -19,6 +19,7 @@ from app.models import Memory
 from app.services import token_service
 from app.services import account_service as acct
 from app.services import broker_service
+from app.services import broker_connect_service as connect
 
 router = APIRouter(prefix="/me", tags=["account"])
 
@@ -108,8 +109,8 @@ def _broker_guard(call):
 @router.get("/brokers")
 def list_brokers(user: CurrentUser, db: DbSession) -> dict:
     return {"brokers": broker_service.brokers(db, user),
-            "note": "Your API key and secret are encrypted at rest and never shown again. Upstox's "
-                    "daily access token reads market data and holdings only; orders stay on paper."}
+            "note": "API keys, secrets and access tokens are encrypted at rest and never shown again. "
+                    "WealthOS only reads holdings (and, with Upstox, market data); every order stays on paper."}
 
 
 @router.put("/brokers/upstox")
@@ -132,6 +133,56 @@ def upstox_sync(user: SessionUser, db: DbSession) -> dict:
 @router.delete("/brokers/upstox")
 def upstox_disconnect(user: SessionUser, db: DbSession, forget: bool = False) -> dict:
     return broker_service.disconnect(db, user, forget_credentials=forget)
+
+
+# Zerodha, Dhan and Groww ------------------------------------------------------
+
+OtherBroker = Literal["zerodha", "dhan", "groww"]
+
+
+class BrokerAppIn(BaseModel):
+    api_key: str = Field(min_length=1, max_length=512)
+    api_secret: str = Field(min_length=1, max_length=512)
+    client_id: str | None = Field(default=None, max_length=64)
+
+
+class BrokerTokenIn(BaseModel):
+    access_token: str = Field(min_length=1, max_length=4096)
+
+
+def _connect_guard(call):
+    try:
+        return call()
+    except connect.BrokerSetupError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.put("/brokers/{broker}")
+def save_broker(broker: OtherBroker, payload: BrokerAppIn, user: SessionUser, db: DbSession) -> dict:
+    return _connect_guard(lambda: connect.save_credentials(db, user, broker, payload.api_key, payload.api_secret,
+                                                           payload.client_id))
+
+
+@router.post("/brokers/{broker}/login")
+def broker_login(broker: OtherBroker, user: SessionUser, db: DbSession) -> dict:
+    """Zerodha and Dhan: the URL the browser goes to next. Groww: generates today's token directly."""
+    return _connect_guard(lambda: connect.begin_login(db, user, broker))
+
+
+@router.post("/brokers/{broker}/token")
+def broker_token(broker: OtherBroker, payload: BrokerTokenIn, user: SessionUser, db: DbSession) -> dict:
+    """Dhan and Groww: save an access token generated on the broker's site."""
+    return _connect_guard(lambda: connect.save_token(db, user, broker, payload.access_token))
+
+
+@router.post("/brokers/{broker}/sync")
+def broker_sync(broker: OtherBroker, user: SessionUser, db: DbSession) -> dict:
+    return _connect_guard(lambda: connect.sync_holdings(db, user, broker))
+
+
+@router.delete("/brokers/{broker}")
+def broker_disconnect(broker: OtherBroker, user: SessionUser, db: DbSession, forget: bool = False) -> dict:
+    return connect.disconnect(db, user, broker, forget_credentials=forget)
 
 
 # --------------------------------------------------------------------------
@@ -199,6 +250,39 @@ def delete_account(payload: AccountDelete, user: SessionUser, db: DbSession) -> 
 # --------------------------------------------------------------------------
 
 callback_router = APIRouter(tags=["account"])
+
+
+def _back(broker: str, ok: bool, message: str | None = None) -> RedirectResponse:
+    target = settings.frontend_url.rstrip("/") + "/settings/brokers"
+    query = f"?broker={broker}&status={'connected' if ok else 'error'}"
+    if message:
+        query += f"&message={quote_plus(message)}"
+    return RedirectResponse(target + query, status_code=303)
+
+
+@callback_router.get("/brokers/zerodha/callback")
+def zerodha_callback(db: DbSession, request_token: str | None = None, state: str | None = None,
+                     status: str | None = None) -> RedirectResponse:
+    """Kite returns `request_token`, and our `state` through `redirect_params`."""
+    if not request_token or not state:
+        return _back("zerodha", False, "Zerodha did not return a login token." if status != "cancelled" else "The Zerodha login was cancelled.")
+    try:
+        connect.complete_zerodha(db, state, request_token)
+    except connect.BrokerSetupError as exc:
+        return _back("zerodha", False, str(exc))
+    return _back("zerodha", True)
+
+
+@callback_router.get("/brokers/dhan/callback/{ref}")
+def dhan_callback(ref: str, db: DbSession, tokenId: str | None = None) -> RedirectResponse:  # noqa: N803 - Dhan's name
+    """Dhan returns `tokenId` on the redirect URL each user registered (it carries a signed account reference)."""
+    if not tokenId:
+        return _back("dhan", False, "Dhan did not return a login token.")
+    try:
+        connect.complete_dhan(db, ref, tokenId)
+    except connect.BrokerSetupError as exc:
+        return _back("dhan", False, str(exc))
+    return _back("dhan", True)
 
 
 @callback_router.get("/brokers/upstox/callback")

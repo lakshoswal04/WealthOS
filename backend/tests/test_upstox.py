@@ -114,10 +114,10 @@ def test_disconnect_drops_the_token(client, auth, market, seeded_db):
     assert seeded_db.query(LinkedAccount).filter_by(provider="upstox").one().access_token_encrypted is None
 
 
-def test_unsupported_brokers_say_so(client, auth, market):
+def test_every_broker_is_listed_with_its_console(client, auth, market):
     brokers = {b["broker"]: b for b in client.get("/api/v1/me/brokers", headers=auth).json()["brokers"]}
-    assert brokers["upstox"]["supported"] is True
-    assert all(not brokers[b]["supported"] and brokers[b]["reason"] for b in ("zerodha", "groww", "dhan"))
+    assert set(brokers) == {"upstox", "zerodha", "groww", "dhan"}
+    assert all(b["supported"] and b["console_url"].startswith("https://") for b in brokers.values())
 
 
 def test_the_sandbox_broker_is_off_unless_enabled(client, auth, monkeypatch):

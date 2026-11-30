@@ -233,7 +233,10 @@ export type BrokerState = "connected" | "expired" | "not_connected" | "no_creden
 export interface BrokerStatus {
   broker: "upstox" | "zerodha" | "groww" | "dhan"; name: string; supported: boolean; reason?: string;
   credentials_saved?: boolean; api_key_hint?: string | null; state?: BrokerState; display_name?: string | null;
-  token_expires_at?: string | null; last_successful_sync_at?: string | null; redirect_uri?: string; places_orders?: false;
+  token_expires_at?: string | null; last_successful_sync_at?: string | null; redirect_uri?: string | null; places_orders?: false;
+  /** "redirect": the broker's login page sends you back; "key": Groww, no redirect. */
+  login?: "redirect" | "key"; token_paste?: boolean; needs_client_id?: boolean;
+  console_url?: string; docs_url?: string; setup_note?: string;
 }
 export interface SyncResult {
   run: { status: string; holdings_seen: number; holdings_created: number; holdings_updated: number;

@@ -23,6 +23,9 @@ type Range = (typeof RANGES)[number];
 type Interval = (typeof INTERVALS)[number];
 type PanelKey = "ai" | "watchlist" | "chain" | "alerts" | "strategies" | "positions" | "oi";
 
+/** How far back each range opens the chart; older bars stay a scroll away. */
+const RANGE_SECONDS: Record<Range, number> = { "1D": 86_400, "5D": 7 * 86_400, "1M": 31 * 86_400, "3M": 92 * 86_400, "1Y": 366 * 86_400 };
+
 /** A sensible bar size for each range; Yahoo serves 1m bars for 7 days only. */
 const DEFAULT_INTERVAL: Record<Range, Interval> = { "1D": "1m", "5D": "5m", "1M": "1h", "3M": "1D", "1Y": "1D" };
 
@@ -64,7 +67,9 @@ function Terminal() {
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(null), 4000); return () => window.clearTimeout(id); }, [toast]);
 
   const quote = usePoll(() => trade.quote(symbol), 10_000, [symbol]);
-  const candles = usePoll(() => trade.candles(symbol, interval, range), interval === "1D" ? 120_000 : 15_000, [symbol, interval, range]);
+  // Always load all the history the bar size allows; the range buttons only set the opening zoom.
+  const candles = usePoll(() => trade.candles(symbol, interval, "MAX"),
+    interval === "1D" ? 120_000 : interval === "1h" ? 60_000 : 15_000, [symbol, interval]);
   const chain = usePoll<OptionChain | null>(() => isIndex ? trade.chain(symbol, expiry, 25) : Promise.resolve(null), 30_000, [symbol, expiry, isIndex]);
   const pf = usePoll(() => trade.paperPortfolio(), 20_000);
   const { alerts, persist } = usePriceAlerts((a, p) => {
@@ -77,7 +82,17 @@ function Terminal() {
     return () => window.removeEventListener("paper-order", on);
   }, [pf]);
 
-  const bars = candles.data?.bars ?? [];
+  const bars = useMemo(() => candles.data?.bars ?? [], [candles.data]);
+  const viewFrom = useMemo(() => {
+    if (!bars.length) return null;
+    const last = bars[bars.length - 1].time;
+    if (range === "1D") {
+      // From the start of the last session (IST midnight of the last bar's day).
+      const ist = last + 19_800;
+      return ist - (ist % 86_400) - 19_800;
+    }
+    return last - RANGE_SECONDS[range];
+  }, [bars, range]);
   const priceLines = useMemo<PriceLineSpec[]>(() => {
     const out: PriceLineSpec[] = [];
     if (layers.prevClose && quote.data) out.push({ price: quote.data.prev_close, title: "Prev close" });
@@ -233,13 +248,14 @@ function Terminal() {
                 <MenuCheck on={showOptions} disabled={!isIndex} onClick={() => setShowOptions((v) => !v)}>Call / Put panes</MenuCheck>
                 <MenuCheck on={oneTap} onClick={() => setOneTap((v) => !v)}>1-Tap trading</MenuCheck>
               </Dropdown>
-              {candles.data?.range_clamped_to_days && <span className="ml-2 whitespace-nowrap text-caption text-[var(--ink-muted)]">Yahoo limits {interval} bars to {candles.data.range_clamped_to_days} days</span>}
+              {bars.length > 0 && <span className="ml-2 whitespace-nowrap text-caption text-[var(--ink-muted)]" title="Drag the chart or scroll to see older candles; pinch or Ctrl+scroll to zoom.">{bars.length.toLocaleString("en-IN")} bars · {historyLabel(bars)} · drag for more</span>}
             </div>
 
             <div className="relative min-h-0 flex-1">
               {candles.loading && !candles.data ? <div className="p-6"><Loading label="Loading candles" /></div>
                 : candles.failure ? <div className="p-6"><DataUnavailable failure={candles.failure} /></div>
                   : <CandleChart ref={chartRef} bars={bars} kind={kind} overlays={overlays} priceLines={priceLines}
+                      viewFrom={viewFrom} viewKey={`${symbol}|${interval}|${range}`}
                       volume={!isIndex} intraday={interval !== "1D"}
                       label={`${q?.name ?? symbol} · ${interval} · ${isIndex && symbol === "SENSEX" ? "BSE" : "NSE"}`} />}
             </div>
@@ -435,4 +451,12 @@ function OptionPane({ chain, type, interval, onTrade }: {
       </div>
     </section>
   );
+}
+
+/** How much history is loaded, in words ("7 days", "2 months", "10 years"). */
+function historyLabel(bars: { time: number }[]) {
+  const days = (bars[bars.length - 1].time - bars[0].time) / 86_400;
+  if (days < 45) return `${Math.max(1, Math.round(days))} days`;
+  if (days < 540) return `${Math.round(days / 30)} months`;
+  return `${(days / 365).toFixed(days < 3650 ? 1 : 0)} years`;
 }
