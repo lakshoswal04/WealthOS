@@ -15,10 +15,10 @@ export function Card({ className, tone = "default", children, ...rest }:
       className={clsx(
         "wealth-card relative overflow-hidden rounded-[var(--radius-lg)] border",
         tone === "accent"
-          ? "border-[var(--accent-dim)] bg-[var(--surface-1)] shadow-[var(--glow-accent)]"
+          ? "border-[var(--accent-dim)] bg-[linear-gradient(180deg,rgb(16_185_129/0.10),rgb(16_185_129/0.02))] shadow-[var(--glow-accent)]"
           : tone === "flat"
             ? "border-[var(--hairline)] bg-[var(--surface-1)]"
-            : "border-[var(--hairline)] bg-[var(--surface-1)] shadow-[var(--lift-1)]",
+            : "card-glass",
         className,
       )}
     >
@@ -84,7 +84,7 @@ export function Stat({ label, value, sub, tone, hint, size = "md" }: {
       <div className="label text-[var(--ink-muted)]">
         {label}
       </div>
-      <div className={clsx("serif tabular mt-2 leading-none", sizes[size], tone ?? "text-[var(--ink-primary)]")}>
+      <div className={clsx("tabular mt-2 font-semibold leading-none tracking-[-0.02em]", sizes[size], tone ?? "text-[var(--ink-primary)]")}>
         {value}
       </div>
       {sub && <div className="mt-2 text-small leading-snug text-[var(--ink-secondary)]">{sub}</div>}
@@ -141,17 +141,11 @@ export function Button({ variant = "primary", size = "md", className, ...rest }:
   }
 ) {
   const variants = {
-    // A flat near-black pill, not a gold gradient. The reference's restraint
-    // is most of its character: one black action per view, everything else
-    // a hairline. --action flips to gold in the dark theme, where black on
-    // near-black would vanish.
+    // The one emerald action per view; everything else is a hairline.
     primary:
-      "rounded-full bg-[var(--action)] text-[var(--action-ink)] " +
-      "shadow-[var(--lift-1)] hover:opacity-90 active:opacity-100 " +
-      "disabled:bg-[var(--surface-4)] disabled:text-[var(--ink-muted)]",
-    ghost:
-      "rounded-full border border-[var(--hairline-strong)] bg-transparent text-[var(--ink-primary)] " +
-      "hover:border-[var(--surface-4)] hover:bg-[var(--surface-3)]",
+      "btn-glow !font-semibold " +
+      "disabled:!bg-none disabled:!bg-[var(--surface-4)] disabled:!text-[var(--ink-muted)] disabled:!shadow-none",
+    ghost: "btn-ghost",
     subtle: "bg-[var(--surface-3)] text-[var(--ink-primary)] hover:bg-[var(--surface-4)]",
     danger:
       "border border-[color-mix(in_oklab,var(--critical)_45%,transparent)] bg-transparent text-[var(--critical-ink)] " +
@@ -175,12 +169,8 @@ export function LinkButton({ href, variant = "primary", size = "md", className, 
   className?: string; children: ReactNode;
 }) {
   const variants = {
-    primary:
-      "rounded-full bg-[var(--action)] text-[var(--action-ink)] " +
-      "shadow-[var(--lift-1)] hover:opacity-90",
-    ghost:
-      "rounded-full border border-[var(--hairline-strong)] bg-transparent text-[var(--ink-primary)] " +
-      "hover:bg-[var(--surface-3)]",
+    primary: "btn-glow !font-semibold",
+    ghost: "btn-ghost",
   };
   const sizes = { sm: "px-2.5 py-1.5 text-small", md: "px-4 py-2 text-body", lg: "px-5 py-2.5 text-body-lg" };
   return (

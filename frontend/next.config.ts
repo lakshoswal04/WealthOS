@@ -1,13 +1,13 @@
 import type { NextConfig } from "next";
 
-/** The analytics pages moved under /analysis when the trading surfaces took
- *  the top level; old links and bookmarks keep working. The Copilot page is
- *  now the AI chat at /home. */
+/** Old links and bookmarks keep working. The wealth-management pages
+ *  (overview, holdings, risk, goals, insights) were removed: their links land
+ *  on the paper portfolio. The Copilot page is now the AI chat at /home. */
 const MOVED: [string, string][] = [
-  ["/overview", "/analysis/overview"],
-  ["/risk", "/analysis/risk"],
-  ["/goals", "/analysis/goals"],
-  ["/insights", "/analysis/insights"],
+  ...["overview", "holdings", "risk", "goals", "insights"].flatMap((p): [string, string][] => [
+    [`/${p}`, "/portfolio"], [`/analysis/${p}`, "/portfolio"],
+  ]),
+  ["/analysis", "/analysis/swing-lab"],
   ["/research", "/analysis/model-lab"],
   ["/data-quality", "/analysis/data-quality"],
   ["/copilot", "/home"],
@@ -15,6 +15,8 @@ const MOVED: [string, string][] = [
 ];
 
 const nextConfig: NextConfig = {
+  // The dev-only badge would sit on the account avatar at the foot of the rail.
+  devIndicators: { position: "bottom-right" },
   async redirects() {
     return MOVED.map(([source, destination]) => ({ source, destination, permanent: false }));
   },

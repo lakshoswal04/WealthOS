@@ -53,7 +53,7 @@ export function AIPanel({ symbol, onClose }: { symbol: string; onClose: () => vo
     <div className="flex h-full flex-col">
       <PanelHead onClose={onClose} title={<><Icon name="sparkle" size={18} /> AI <span className="rounded-full bg-[var(--surface-3)] px-2.5 py-0.5 text-small font-medium text-[var(--ink-secondary)]">{symbol}</span></>}>
         <button onClick={() => { setThreadId(null); setMessages([]); }} aria-label="New conversation" className="rounded-full p-1.5 hover:bg-[var(--surface-3)] hover:text-[var(--ink-primary)]"><Icon name="plus" size={16} /></button>
-        {threadId && <Link href={`/home?thread=${threadId}`} aria-label="Open in chat history" className="rounded-full p-1.5 hover:bg-[var(--surface-3)] hover:text-[var(--ink-primary)]"><Icon name="history" size={16} /></Link>}
+        {threadId && <Link href={`/ai?thread=${threadId}`} aria-label="Open in chat history" className="rounded-full p-1.5 hover:bg-[var(--surface-3)] hover:text-[var(--ink-primary)]"><Icon name="history" size={16} /></Link>}
       </PanelHead>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         {messages.length === 0 && !pending ? (

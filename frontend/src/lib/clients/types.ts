@@ -1,3 +1,4 @@
+import type { StrategyRules } from "./strategies";
 /**
  * Types for the trading surfaces.
  *
@@ -198,7 +199,12 @@ export type ChatCard =
   | ({ type: "model_signals" } & (Signals | SymbolSignal))
   | ({ type: "allocation" } & AllocationPlan)
   | ({ type: "portfolio_review" } & PortfolioReview)
-  | ({ type: "autopilot_status" } & AutopilotStatus);
+  | ({ type: "autopilot_status" } & AutopilotStatus)
+  | ({
+      type: "strategy"; strategy_id: number; name: string; rules: StrategyRules;
+      total_return_pct: number | null; benchmark_return_pct: number | null; max_drawdown_pct: number | null;
+      trades: number; win_rate_pct: number | null; disclosures: { window: { start: string; end: string; sessions: number } };
+    });
 export interface ChatMessage {
   id: number; role: "user" | "assistant"; content: string; cards: ChatCard[];
   meta: {
@@ -297,6 +303,13 @@ export interface RiskProfileInfo {
 export interface Signals {
   as_of: string; horizon_sessions: number; universe_size: number; profile: RiskProfileInfo;
   regime: Regime; model: ModelCard; picks: SignalPick[]; price_source: string; disclaimer: string;
+}
+/** Today's top picks without an account: the landing page's live demo. */
+export type PreviewPick = Pick<SignalPick, "symbol" | "name" | "sector" | "rank" | "of" | "percentile" | "last_close" | "range_10d" | "drivers">;
+export interface SignalsPreview {
+  as_of: string; horizon_sessions: number; universe_size: number;
+  regime: Pick<Regime, "available" | "state" | "probabilities" | "as_of" | "base_exposure">;
+  picks: PreviewPick[]; disclaimer: string;
 }
 export type SymbolSignal =
   | ({ eligible: true; as_of: string; model: ModelCard; disclaimer: string } & SignalPick)

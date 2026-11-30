@@ -63,6 +63,7 @@ class AlertType(StrEnum):
     ALLOCATION_DRIFT = "allocation_drift"
     HEALTH_SCORE_DROP = "health_score_drop"
     AUTOPILOT = "autopilot"
+    STRATEGY = "strategy"
 
 
 class ModelName(StrEnum):

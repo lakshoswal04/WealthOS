@@ -35,15 +35,6 @@ async function seed(page: Page) {
   await page.getByRole("button", { name: "Import" }).click();
   await page.getByText("Imported", { exact: true }).waitFor({ timeout: 20_000 });
 
-  await page.getByRole("button", { name: "New goal" }).waitFor({ state: "detached" }).catch(() => {});
-  await page.goto("/analysis/goals");
-  await page.getByRole("button", { name: "New goal" }).click();
-  await page.getByLabel("Name").fill("Retirement");
-  await page.getByLabel("Target amount (₹)").fill("25000000");
-  await page.getByLabel("Target date").fill("2046-04-01");
-  await page.getByLabel("Monthly contribution (₹)").fill("40000");
-  await page.getByRole("button", { name: "Create goal" }).click();
-  await page.getByText("Retirement").first().waitFor();
 }
 
 test("capture every page", async ({ page }) => {
@@ -51,11 +42,6 @@ test("capture every page", async ({ page }) => {
   await seed(page);
 
   const pages: [string, string][] = [
-    ["/analysis/overview", "overview"],
-    ["/analysis/holdings", "portfolio"],
-    ["/analysis/risk", "risk"],
-    ["/analysis/goals", "goals"],
-    ["/analysis/insights", "insights"],
     ["/home", "copilot"],
     ["/import", "import"],
     ["/profile", "profile"],
@@ -65,10 +51,6 @@ test("capture every page", async ({ page }) => {
     await page.goto(path);
     // Charts and model panels settle after their fetches resolve.
     await page.waitForTimeout(3500);
-    if (path === "/analysis/goals") {
-      await page.getByText("Retirement").first().click();
-      await page.waitForTimeout(2500);
-    }
     if (path === "/home") {
       await page.getByLabel("Message the AI").fill("Why is my portfolio risky?");
       await page.getByLabel("Message the AI").press("Enter");

@@ -54,7 +54,7 @@ export default function PortfolioPage() {
         ]} />
         <div className="flex items-center gap-3">
           <Link href="/autopilot" className="rounded-full border border-[var(--hairline-strong)] px-4 py-2 text-body hover:bg-[var(--surface-3)]">Autopilot</Link>
-          <Link href="/analysis/overview" className="rounded-full border border-[var(--hairline-strong)] px-4 py-2 text-body hover:bg-[var(--surface-3)]">Analysis</Link>
+          <Link href="/analysis/swing-lab" className="rounded-full border border-[var(--hairline-strong)] px-4 py-2 text-body hover:bg-[var(--surface-3)]">Research</Link>
           <span className="rounded-full bg-[var(--surface-3)] px-4 py-2 text-body font-medium" title="Paper trading with virtual money">Mock</span>
           <ResetButton onDone={() => { void pf.reload(); void orders.reload(); }} />
         </div>

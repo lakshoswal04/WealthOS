@@ -30,14 +30,6 @@ async function seed(page: Page) {
   await page.getByRole("button", { name: "Import" }).click();
   await page.getByText("Imported", { exact: true }).waitFor({ timeout: 20_000 });
 
-  await page.goto("/analysis/goals");
-  await page.getByRole("button", { name: "New goal" }).click();
-  await page.getByLabel("Name").fill("Retirement");
-  await page.getByLabel("Target amount (₹)").fill("25000000");
-  await page.getByLabel("Target date").fill("2046-04-01");
-  await page.getByLabel("Monthly contribution (₹)").fill("40000");
-  await page.getByRole("button", { name: "Create goal" }).click();
-  await page.getByText("Retirement").first().waitFor();
 }
 
 test("landing page", async ({ page }) => {
@@ -53,7 +45,6 @@ test("new and redesigned pages", async ({ page }) => {
   await seed(page);
 
   for (const [path, name] of [
-    ["/analysis/overview", "overview"],
     ["/analysis/model-lab", "research"],
     ["/analysis/data-quality", "data-quality"],
   ] as [string, string][]) {
@@ -61,11 +52,4 @@ test("new and redesigned pages", async ({ page }) => {
     await page.waitForTimeout(4000);
     await page.screenshot({ path: `../docs/screenshots/${name}.png`, fullPage: true });
   }
-
-  await page.goto("/analysis/goals");
-  await page.waitForTimeout(1500);
-  await page.getByText("Retirement").first().click();
-  await page.getByText("What would it take?").waitFor({ timeout: 30_000 });
-  await page.waitForTimeout(3500);
-  await page.screenshot({ path: "../docs/screenshots/goals.png", fullPage: true });
 });

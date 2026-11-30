@@ -239,9 +239,9 @@ function ImportOutcome({ result }: { result: ImportResult }) {
       )}
 
       {result.accepted && (
-        <a href="/analysis/overview"
-           className="mt-4 inline-block rounded-[8px] bg-[var(--accent)] px-3.5 py-2 text-body font-medium text-[var(--accent-ink)] hover:opacity-90">
-          See your dashboard
+        <a href="/ai?prompt=Review%20my%20portfolio"
+           className="btn-glow mt-4 px-4 py-2 text-body">
+          Ask the AI to review it <span className="arrow">→</span>
         </a>
       )}
     </div>

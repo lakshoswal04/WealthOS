@@ -82,10 +82,10 @@ function Terminal() {
     const out: PriceLineSpec[] = [];
     if (layers.prevClose && quote.data) out.push({ price: quote.data.prev_close, title: "Prev close" });
     if (isIndex && chain.data && layers.oi && interval !== "1D") {
-      if (chain.data.resistance != null) out.push({ price: chain.data.resistance, title: `${chain.data.resistance} CE wall`, color: readToken("down") || "#b04a33" });
-      if (chain.data.support != null) out.push({ price: chain.data.support, title: `${chain.data.support} PE wall`, color: readToken("up") || "#2c6e48" });
+      if (chain.data.resistance != null) out.push({ price: chain.data.resistance, title: `${chain.data.resistance} CE wall`, color: readToken("down") || "#f05252" });
+      if (chain.data.support != null) out.push({ price: chain.data.support, title: `${chain.data.support} PE wall`, color: readToken("up") || "#34d399" });
     }
-    if (isIndex && chain.data && layers.maxPain && interval !== "1D") out.push({ price: chain.data.max_pain, title: "Max pain", color: readToken("accent") || "#1f4d3a" });
+    if (isIndex && chain.data && layers.maxPain && interval !== "1D") out.push({ price: chain.data.max_pain, title: "Max pain", color: readToken("accent") || "#10b981" });
     return out;
   }, [layers, quote.data, chain.data, isIndex, interval]);
 
@@ -116,7 +116,7 @@ function Terminal() {
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--surface-0)]">
       {/* ── top bar ── */}
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[var(--hairline)] px-4">
-        <Link href="/home" aria-label="Home"><Logo size={30} /></Link>
+        <Link href="/home" aria-label="Home" className="lg:hidden"><Logo size={30} /></Link>
         <div className="hidden items-center rounded-full border border-[var(--hairline-strong)] p-1 sm:flex">
           {(["simple", "pro"] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)} className={clsx("rounded-full px-4 py-1.5 text-body capitalize",
@@ -148,7 +148,6 @@ function Terminal() {
           <button onClick={() => setHideMoney((v) => !v)} aria-label="Hide amounts" className="rounded-full p-2.5 text-[var(--ink-secondary)] hover:bg-[var(--surface-3)]"><Icon name="eyeOff" size={19} /></button>
           <Link href="/portfolio" className="rounded-full px-3 py-2 text-body-lg text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Orders</Link>
           <span className="whitespace-nowrap px-2 text-body-lg text-[var(--ink-secondary)]">P&amp;L <span className={clsx("tabular", !hideMoney && tone(pnl))}>{hideMoney ? "••••" : inrSigned(pnl ?? 0)}</span></span>
-          <Link href="/analysis/insights" aria-label="Alerts" className="rounded-full p-2.5 text-[var(--ink-secondary)] hover:bg-[var(--surface-3)]"><Icon name="bell" size={20} /></Link>
         </div>
       </header>
 
@@ -220,7 +219,7 @@ function Terminal() {
               <Dropdown label={<><Icon name="candles" size={16} /> {kind === "candles" ? "Candles" : "Line"}</>}>
                 {(["candles", "line"] as const).map((k) => <MenuCheck key={k} on={kind === k} onClick={() => setKind(k)}>{k === "candles" ? "Candles" : "Line"}</MenuCheck>)}
               </Dropdown>
-              <Dropdown label={<><span className="font-serif italic">fx</span> Indicators</>}>
+              <Dropdown label={<><span className="font-semibold italic text-[var(--accent-bright)]">fx</span> Indicators</>}>
                 {([["sma20", "SMA 20"], ["sma50", "SMA 50"], ["ema9", "EMA 9"], ["ema21", "EMA 21"], ["vwap", "VWAP (session)"]] as const).map(([k, l]) => (
                   <MenuCheck key={k} on={!!overlays[k]} onClick={() => setOverlays((o) => ({ ...o, [k]: !o[k] }))}>{l}</MenuCheck>
                 ))}

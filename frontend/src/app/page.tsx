@@ -1,18 +1,25 @@
 "use client";
 
+import clsx from "clsx";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SiteFooter, SiteNav } from "@/components/marketing/chrome";
-import {
-  AutopilotPreview, ChatPreview, ConcentrationBento, FloatCard, HealthRing, Illustrative, InsightCard, MarketsPreview,
-  PicksPreview, PortfolioPreview, RiskBar,
-} from "@/components/marketing/previews";
+import { LiveTerminal } from "@/components/marketing/live-terminal";
+import { AutopilotPreview, ChatPreview, Illustrative, MarketsPreview } from "@/components/marketing/previews";
+import { StaticGlobe } from "@/components/three/globe";
 import { useApi, useAuth } from "@/lib/auth";
-import { editorial } from "@/lib/editorial";
-import { useInView } from "@/lib/use-in-view";
 import { signals } from "@/lib/trade-api";
+import { useCountUp } from "@/lib/use-count-up";
+import { useInView } from "@/lib/use-in-view";
+import { useTilt } from "@/lib/use-tilt";
 
-/* The method band quotes the swing models' out-of-sample record from the
+const Globe = dynamic(() => import("@/components/three/globe"), {
+  ssr: false,
+  loading: () => <StaticGlobe className="opacity-40" />,
+});
+
+/* The track record quotes the swing models' out-of-sample results from the
    pipeline reports at runtime; the fallbacks are the same measured values. */
 const FALLBACK = { ic: 0.033, t: 3.7, hit: 0.511, cagr: 0.254, ew: 0.176, dsr: 0.99, coverage: 0.803 };
 
@@ -36,144 +43,154 @@ export default function LandingPage() {
     <>
       <SiteNav />
       <main className="landing-page overflow-x-clip">
-        {/* ───────────────── hero ───────────────── */}
-        <section className="mx-auto grid w-full max-w-[1240px] items-center gap-14 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1fr_1.08fr] lg:pt-40 [&>*]:min-w-0">
-          <div data-stagger>
-            <div className="label text-[var(--accent)]">AI wealth intelligence · India</div>
-            <h1 className="display mt-6 text-[clamp(3.2rem,7vw,6rem)] leading-[0.98]">Your wealth. <em>Understood.</em></h1>
-            <p className="mt-7 max-w-[30rem] text-[18px] leading-relaxed text-[var(--ink-secondary)]">
-              WealthOS reads your portfolio on real NSE prices, ranks the market with models tested since 2013, and
-              answers your questions with your own numbers, every one of them checked.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link href={start} className="label rounded-[var(--radius-sm)] bg-[var(--action)] px-6 py-3.5 text-[var(--action-ink)] hover:opacity-90">
-                {user ? "Open WealthOS →" : "Get started →"}
-              </Link>
-              <Link href="#portfolio" className="label rounded-[var(--radius-sm)] border border-[var(--hairline-strong)] px-6 py-3.5 text-[var(--ink-primary)] hover:bg-[var(--surface-1)]">
-                Explore WealthOS
-              </Link>
-            </div>
-            <p className="mt-6 text-small text-[var(--ink-muted)]">Free · paper trading only · not investment advice</p>
-          </div>
-
-          <div className="relative mx-auto w-full max-w-[600px] lg:mx-0">
-            <div className="rise"><PortfolioPreview /></div>
-            <FloatCard className="float-slow absolute -left-6 top-[34%] hidden [animation-delay:250ms,1.1s] sm:block lg:-left-24"><HealthRing /></FloatCard>
-            <FloatCard className="float-slow absolute -bottom-20 left-10 hidden [animation-delay:450ms,2.2s] sm:block lg:-left-6"><RiskBar /></FloatCard>
-            <FloatCard className="float-slow absolute -bottom-28 right-2 hidden [animation-delay:650ms,3.3s] md:block lg:-right-8"><InsightCard /></FloatCard>
-            <Illustrative className="absolute -bottom-36 right-2 hidden md:block" />
-          </div>
-        </section>
-
-        {/* ───────────────── proof strip ───────────────── */}
-        <section className="mt-28 border-y border-[var(--hairline)] bg-[var(--surface-1)]">
-          <div className="mx-auto grid w-full max-w-[1240px] grid-cols-2 gap-y-4 px-5 py-6 sm:px-8 md:grid-cols-4">
-            {["Real NSE prices", "Walk-forward tested since 2013", "Every AI figure checked", "Paper trading only"].map((t) => (
-              <div key={t} className="label flex items-center gap-2 text-[var(--ink-secondary)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" /> {t}
+        {/* ───────────────── split hero ───────────────── */}
+        <section className="relative isolate">
+          <div aria-hidden="true" className="grid-bg absolute inset-0 -z-10" />
+          <div aria-hidden="true" className="glow-orb absolute -left-40 -top-40 -z-10 h-[620px] w-[620px]" />
+          <div className="mx-auto grid w-full max-w-[1320px] items-center gap-12 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1fr_minmax(0,560px)] lg:gap-16 lg:pt-40 [&>*]:min-w-0">
+            <div data-stagger>
+              <div className="flex items-center gap-3 text-small font-medium text-[var(--ink-secondary)]">
+                <span className="h-px w-8 bg-[var(--accent-bright)]" /> Paper trading on NSE, explained
               </div>
-            ))}
+              <h1 className="display mt-6 text-[clamp(2.8rem,5.6vw,5.2rem)] leading-[1.0]">
+                Trade on paper with models that <em>show their work.</em>
+              </h1>
+              <p className="mt-6 max-w-[34rem] text-[18px] leading-relaxed text-[var(--ink-secondary)]">
+                WealthOS ranks the NIFTY 100 every evening with models tested since 2013, gives each pick a range instead of a
+                promise, and lets you trade it with ₹10 lakh of virtual money. Ask the AI anything; every figure it quotes is checked.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center gap-3">
+                <Link href={start} className="btn-glow px-6 py-3.5 text-body-lg">
+                  {user ? "Open WealthOS" : "Get started"} <span className="arrow">→</span>
+                </Link>
+                <Link href="#product" className="btn-ghost px-6 py-3.5 text-body-lg">See what&apos;s inside</Link>
+              </div>
+              <dl className="mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-[var(--hairline)] pt-6">
+                <HeroStat to={24} suffix=" yrs" label="NSE history" />
+                <HeroStat to={m.hit * 100} decimals={1} suffix="%" label="hit rate, out of sample" />
+                <HeroStat to={24} label="AI tools on real data" />
+              </dl>
+            </div>
+            <div className="rise [animation-delay:200ms]">
+              <LiveTerminal />
+            </div>
           </div>
         </section>
 
-        {/* ───────────────── showcases ───────────────── */}
-        <Showcase id="portfolio" label="Portfolio intelligence" title="Every holding, *in context.*"
-          body="Import a CSV or sync Upstox and WealthOS prices it on real market history: a health score with its six parts, risk against your profile, concentration by sector and name, drawdowns and goals."
-          points={["Health score you can take apart", "Risk measured against your own target", "Concentration flagged before it hurts"]}
-          visual={<ConcentrationBento />} />
-        <Showcase id="ai" flip label="An AI that shows its working" title="Ask anything. Get *your* numbers."
-          body="Ask in plain words, in English or Hindi. The assistant calls WealthOS's own tools for every figure and refuses to invent one; each answer carries a check of every number it quotes."
-          points={["Plans like “invest ₹50,000 across sectors”", "Memory of how you like answers", "Nothing is placed without your confirmation"]}
-          visual={<ChatPreview />} />
-        <Showcase id="autopilot" label="Autopilot" title="An autopilot that *explains itself.*"
-          body="Give it a paper budget. Every week, after the close, it rebuilds its basket from the models' picks, sized for your risk profile and the market regime, and writes down exactly why."
-          points={["Leans away from sectors you already hold", "Respects names and sectors you avoid", "One switch to pause, one to stop and sell"]}
-          visual={<AutopilotPreview />} />
-        <Showcase id="models" flip label="Model picks" title="Ranked by models *tested since 2013.*"
-          body="A LightGBM ensemble ranks the NIFTY 100 for the next two weeks. Each pick comes with a calibrated range, a volatility forecast, a stop and a target, and the reasons behind its score."
-          points={["Ranges, never price promises", "Volatility-sized stops and targets", "A forward test that cannot be rewritten"]}
-          visual={<PicksPreview />} />
-        <Showcase id="markets" label="Markets and options" title="The whole market, *one calm view.*"
-          body="Movers, sector heatmaps, news, results calendars and a charting terminal on delayed prices; with your own Upstox account, live option chains, open interest and futures."
-          points={["Option chains, OI and Greeks with Upstox", "Screeners and backtests on real history", "Paper-trade any idea at real prices"]}
-          visual={<MarketsPreview />} />
+        {/* ───────────────── product bento ───────────────── */}
+        <section id="product" className="mx-auto w-full max-w-[1320px] scroll-mt-20 px-5 py-24 sm:px-8">
+          <Reveal className="flex flex-wrap items-end justify-between gap-6">
+            <h2 className="display max-w-2xl text-[clamp(2.2rem,4vw,3.4rem)] leading-[1.04]">One desk for the <em>whole trade.</em></h2>
+            <p className="max-w-sm text-body-lg text-[var(--ink-secondary)]">From the idea to the order to the review, on real NSE prices, without risking a rupee.</p>
+          </Reveal>
+          <div className="mt-12 grid gap-4 lg:grid-cols-6 [&>*]:min-w-0">
+            <Cell className="lg:col-span-4 lg:row-span-2" icon="M12 3c.5 4 2.5 6.5 7 7-4.5.5-6.5 3-7 7-.5-4-2.5-6.5-7-7 4.5-.5 6.5-3 7-7z"
+              title="An AI that shows its working"
+              body="Ask in plain words, in English or Hindi. It calls WealthOS's own tools for every number, plans things like “invest ₹50,000 across sectors”, and never places an order without your yes.">
+              <div className="mt-6"><ChatPreview /></div>
+            </Cell>
+            <Cell className="lg:col-span-2" icon="M13 2 4 14h7l-1 8 9-12h-7z" title="Autopilot"
+              body="Give it a paper budget. Each week, after the close, it rebuilds a basket from the model picks, sized to your risk and the regime, and writes down why.">
+              <div className="mt-6"><AutopilotPreview /></div>
+            </Cell>
+            <Cell className="lg:col-span-2" icon="M4 19V9M10 19V5M16 19v-7M22 19H2" title="Chart terminal"
+              body="Candles, indicators, model overlays and one-tap paper orders, with the AI beside the chart." />
+            <Cell className="lg:col-span-4" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5" title="Options and F&O"
+              body="Option chains, open interest, unusual activity and strategy payoffs. Live chains with your own Upstox account.">
+              <div className="mt-6"><MarketsPreview /></div>
+            </Cell>
+            <Cell className="lg:col-span-2" icon="M9 3h6M10 3v6L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-10V3" title="Research you can open"
+              body="Every model's training evidence, the data fixes and the honest failures, in the Swing Lab and Model Lab.">
+              <ul className="mt-6 space-y-2">
+                {["Ranking carries information (IC above zero)", "Beats plain momentum", "Beats equal-weight after costs", "Drawdown within 1.2× equal-weight"].map((c) => (
+                  <li key={c} className="flex items-center gap-2.5 rounded-[10px] border border-[var(--hairline)] px-3 py-2 text-small text-[var(--ink-secondary)]">
+                    <span className="text-[var(--accent-bright)]">✓</span>{c}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-caption text-[var(--ink-faint)]">The deployment gates the swing ensemble passed.</p>
+            </Cell>
+          </div>
+          <Illustrative className="mt-3 block text-right" />
+        </section>
 
-        {/* ───────────────── how it decides ───────────────── */}
-        <section id="method" className="on-accent mt-28 bg-[var(--accent)] text-[var(--accent-ink)]">
-          <div className="mx-auto w-full max-w-[1240px] px-5 py-24 sm:px-8">
+        {/* ───────────────── how a pick is made ───────────────── */}
+        <PickStory m={m} />
+
+        {/* ───────────────── build your own ───────────────── */}
+        <BuildYourOwn start={user ? "/strategies/new" : "/register"} />
+
+        {/* ───────────────── track record ───────────────── */}
+        <section id="record" className="mx-auto w-full max-w-[1320px] scroll-mt-20 px-5 py-24 sm:px-8">
+          <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] [&>*]:min-w-0">
             <Reveal>
-              <div className="label opacity-70">How it decides</div>
-              <h2 className="display mt-5 max-w-3xl text-[clamp(2.4rem,4.6vw,4rem)] leading-[1.02]">
-                Data, models, and advice <em>you can check.</em>
-              </h2>
+              <div className="text-small font-medium text-[var(--accent-bright)]">Track record</div>
+              <h2 className="display mt-4 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05]">Measured on years the models <em>never saw.</em></h2>
+              <p className="mt-5 text-body-lg leading-relaxed text-[var(--ink-secondary)]">
+                Walk-forward from 2013 to 2026, after Indian delivery costs. Returns are flattered by survivorship (the
+                universe is today&apos;s NIFTY 100), so judge the margin over equal-weight, not the headline.
+              </p>
             </Reveal>
-            <div className="mt-14 grid gap-10 md:grid-cols-3">
-              {[
-                ["01", "Real data", "NSE prices from Yahoo and your Upstox account, 24 years of history, with survivorship bias measured rather than ignored."],
-                ["02", "Tested models", "Each year from 2013 scored by a model trained only on earlier data, with Indian trading costs on every trade."],
-                ["03", "Checked answers", "Every number the AI quotes is traced back to a WealthOS measurement before you see it."],
-              ].map(([n, t, b]) => (
-                <Reveal key={n}>
-                  <div className="label opacity-60">{n}</div>
-                  <div className="serif mt-3 text-[28px] leading-tight">{t}</div>
-                  <p className="mt-3 text-body leading-relaxed opacity-80">{b}</p>
-                </Reveal>
-              ))}
-            </div>
-            <div className="mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-lg)] border border-[color-mix(in_oklab,var(--accent-ink)_20%,transparent)] bg-[color-mix(in_oklab,var(--accent-ink)_20%,transparent)] md:grid-cols-4">
-              {[
-                [m.ic.toFixed(3), "rank IC, out of sample", `t = ${m.t.toFixed(1)}`],
-                [`${(m.hit * 100).toFixed(1)}%`, "stocks on the right side", "51% is a real edge"],
-                [`${(m.cagr * 100).toFixed(1)}%`, "a year, top-10 book", `vs ${(m.ew * 100).toFixed(1)}% equal-weight`],
-                [`${(m.coverage * 100).toFixed(0)}%`, "of outcomes inside the 80% range", "calibrated, 2013–2026"],
-              ].map(([v, l, s]) => (
-                <div key={l} className="bg-[var(--accent)] p-6">
-                  <div className="serif tabular text-[40px] leading-none">{v}</div>
-                  <div className="mt-3 text-small opacity-85">{l}</div>
-                  <div className="label mt-1 opacity-55">{s}</div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-6 max-w-3xl text-small opacity-70">
-              After Indian delivery costs, walk-forward 2013–2026. Returns are flattered by survivorship (the universe is
-              today&apos;s NIFTY 100), so judge the margin over equal-weight. Research signals, not investment advice.
-            </p>
+            <Reveal>
+              <table className="w-full text-left">
+                <caption className="sr-only">Out-of-sample results of the swing models</caption>
+                <tbody className="divide-y divide-[var(--hairline)]">
+                  {[
+                    ["Rank IC, out of sample", m.ic.toFixed(3), `t = ${m.t.toFixed(1)}; above zero means the ranking carries information`],
+                    ["Stocks on the right side", `${(m.hit * 100).toFixed(1)}%`, "51% is a real edge over 50% at this scale"],
+                    ["Top-10 book, a year", `${(m.cagr * 100).toFixed(1)}%`, `against ${(m.ew * 100).toFixed(1)}% for equal-weight`],
+                    ["Inside the 80% range", `${(m.coverage * 100).toFixed(0)}%`, "of outcomes, so the ranges are calibrated"],
+                    ["Deflated Sharpe", `${(m.dsr * 100).toFixed(0)}%`, "chance the result is not luck from trying many models"],
+                  ].map(([k, v, s]) => (
+                    <tr key={k}>
+                      <th scope="row" className="py-4 pr-4 text-body font-medium text-[var(--ink-primary)]">{k}</th>
+                      <td className="tabular py-4 pr-4 text-[28px] font-semibold text-[var(--accent-bright)]">{v}</td>
+                      <td className="hidden py-4 text-small text-[var(--ink-muted)] sm:table-cell">{s}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Reveal>
           </div>
         </section>
 
         {/* ───────────────── trust ───────────────── */}
-        <section id="trust" className="mx-auto w-full max-w-[1240px] px-5 py-28 sm:px-8">
-          <Reveal>
-            <div className="label text-[var(--accent)]">Security and honesty</div>
-            <h2 className="display mt-5 max-w-3xl text-[clamp(2.2rem,4.2vw,3.6rem)] leading-[1.04]">Built to be <em>trusted</em>, not to impress.</h2>
-          </Reveal>
-          <div className="mt-14 grid gap-5 md:grid-cols-3">
+        <section id="trust" className="scroll-mt-20 border-y border-[var(--hairline)] bg-[rgb(255_255_255/0.015)]">
+          <div className="mx-auto grid w-full max-w-[1320px] gap-10 px-5 py-20 sm:px-8 lg:grid-cols-3">
             {[
-              ["Your keys stay yours", "Broker keys are encrypted at rest and never shown again. Each person connects their own Upstox account; data is never shared between users."],
               ["Paper first, always", "Every order, including Autopilot's, is placed on paper at real prices. Nothing reaches a broker or an exchange."],
-              ["Plain about limits", "Model outputs are research signals. Ranges instead of promises, an out-of-sample record on every page, and no claims of guaranteed returns."],
-            ].map(([t, b]) => (
+              ["Your keys stay yours", "Broker keys are encrypted at rest and never shown again. Each person connects their own Upstox account."],
+              ["Plain about limits", "Ranges instead of promises, an out-of-sample record on every page, and no claims of guaranteed returns."],
+            ].map(([t, b], i) => (
               <Reveal key={t}>
-                <div className="h-full rounded-[var(--radius-lg)] border border-[var(--hairline)] bg-[var(--surface-1)] p-7">
-                  <div className="serif text-[24px] leading-tight">{t}</div>
-                  <p className="mt-3 text-body leading-relaxed text-[var(--ink-secondary)]">{b}</p>
-                </div>
+                <div className="tabular text-small text-[var(--ink-faint)]">0{i + 1}</div>
+                <div className="mt-3 text-h3 font-semibold">{t}</div>
+                <p className="mt-2 text-body leading-relaxed text-[var(--ink-secondary)]">{b}</p>
               </Reveal>
             ))}
           </div>
         </section>
 
+        {/* ───────────────── questions ───────────────── */}
+        <Faq />
+
         {/* ───────────────── closing CTA ───────────────── */}
-        <section className="border-t border-[var(--hairline)]">
-          <Reveal className="mx-auto w-full max-w-[1240px] px-5 py-28 text-center sm:px-8">
-            <h2 className="display mx-auto max-w-4xl text-[clamp(2.6rem,6vw,5.2rem)] leading-[1]">Start with what you <em>own.</em></h2>
-            <p className="mx-auto mt-6 max-w-xl text-[18px] leading-relaxed text-[var(--ink-secondary)]">
-              Import your holdings in a minute, or start on paper with ₹10 lakh of virtual money.
-            </p>
-            <Link href={start} className="label mt-10 inline-block rounded-[var(--radius-sm)] bg-[var(--action)] px-7 py-4 text-[var(--action-ink)] hover:opacity-90">
-              {user ? "Open WealthOS →" : "Get started →"}
-            </Link>
-          </Reveal>
+        <section className="relative overflow-hidden">
+          <div className="mx-auto grid w-full max-w-[1320px] items-center gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[1.2fr_0.8fr]">
+            <Reveal>
+              <h2 className="display text-[clamp(2.4rem,5vw,4.4rem)] leading-[1]">Start trading <em>on paper.</em></h2>
+              <p className="mt-5 max-w-xl text-[18px] leading-relaxed text-[var(--ink-secondary)]">
+                ₹10 lakh of virtual money, real NSE prices, and models that explain every pick.
+              </p>
+              <Link href={start} className="btn-glow mt-9 px-7 py-4 text-body-lg">
+                {user ? "Open WealthOS" : "Get started"} <span className="arrow">→</span>
+              </Link>
+            </Reveal>
+            <div className="relative mx-auto hidden aspect-square w-full max-w-[380px] lg:block">
+              <div aria-hidden="true" className="glow-orb absolute inset-0" />
+              <Globe size={380} speed={0.003} />
+            </div>
+          </div>
         </section>
       </main>
       <SiteFooter />
@@ -186,27 +203,221 @@ function Reveal({ children, className }: { children: ReactNode; className?: stri
   return <div ref={ref} className={`reveal ${className ?? ""}`}>{children}</div>;
 }
 
-function Showcase({ id, label, title, body, points, visual, flip = false }: {
-  id: string; label: string; title: string; body: string; points: string[]; visual: ReactNode; flip?: boolean;
-}) {
+function HeroStat({ to, label, suffix = "", decimals = 0 }: { to: number; label: string; suffix?: string; decimals?: number }) {
+  const [ref, v] = useCountUp<HTMLDivElement>(to);
   return (
-    <section id={id} className="mx-auto w-full max-w-[1240px] px-5 pt-28 sm:px-8">
-      <div className={`grid items-center gap-14 lg:grid-cols-[0.9fr_1.1fr] [&>*]:min-w-0 ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}>
+    <div ref={ref}>
+      <dt className="sr-only">{label}</dt>
+      <dd className="tabular text-[26px] font-semibold leading-none">{v.toFixed(decimals)}<span className="text-[var(--ink-muted)]">{suffix}</span></dd>
+      <dd className="mt-1.5 text-caption leading-snug text-[var(--ink-muted)]">{label}</dd>
+    </div>
+  );
+}
+
+function Cell({ title, body, icon, children, className }: { title: string; body: string; icon: string; children?: ReactNode; className?: string }) {
+  const ref = useTilt<HTMLDivElement>(3);
+  return (
+    <Reveal className={className}>
+      <div ref={ref} className="tilt glass glow-border h-full overflow-hidden rounded-[var(--radius-lg)] p-6">
+        <span className="icon-tile h-10 w-10 !rounded-[11px]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+        </span>
+        <h3 className="mt-5 text-h3 font-semibold tracking-[-0.02em]">{title}</h3>
+        <p className="mt-2 max-w-xl text-body leading-relaxed text-[var(--ink-secondary)]">{body}</p>
+        {children}
+      </div>
+    </Reveal>
+  );
+}
+
+/* ───────────────── how a pick is made: sticky visual, scrolling steps ───────────────── */
+
+type Metrics = { ic: number; t: number; hit: number; cagr: number; ew: number; dsr: number; coverage: number };
+
+function PickStory({ m }: { m: Metrics }) {
+  const [step, setStep] = useState(0);
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) setStep(Number((e.target as HTMLElement).dataset.step));
+    }, { rootMargin: "-45% 0px -45% 0px" });
+    refs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const steps = [
+    { t: "24 years of NSE prices", b: "Daily closes for the NIFTY 100 from Yahoo Finance, checked for gaps, splits and survivorship. Only the 60 most-traded names are ranked." },
+    { t: "A model that never sees the future", b: "Each year from 2013 is scored by a LightGBM ensemble trained only on the years before it, with Indian trading costs on every trade." },
+    { t: "A range, not a promise", b: `Quantile models give each pick an 80% range for the next ten sessions. Out of sample, ${(m.coverage * 100).toFixed(0)}% of outcomes landed inside it.` },
+    { t: "A paper trade you can check", b: "Trade a pick yourself, or let Autopilot hold a basket. Every fill is at a real price, on paper, with the reason written down." },
+  ];
+
+  return (
+    <section id="method" className="relative scroll-mt-20 border-y border-[var(--hairline)] bg-[var(--surface-1)]">
+      <div aria-hidden="true" className="grid-bg absolute inset-0" />
+      <div className="relative mx-auto grid w-full max-w-[1320px] gap-10 px-5 sm:px-8 lg:grid-cols-2">
+        <div className="lg:sticky lg:top-0 lg:flex lg:h-screen lg:items-center">
+          <div className="w-full pt-20 lg:pt-0">
+            <div className="text-small font-medium text-[var(--accent-bright)]">How a pick is made</div>
+            <h2 className="display mt-4 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05]">Four steps, <em>all checkable.</em></h2>
+            <div className="glass mt-8 rounded-[var(--radius-lg)] p-6">
+              <div className="flex gap-1.5">
+                {steps.map((_, i) => <span key={i} className={clsx("h-1 flex-1 rounded-full transition-colors duration-500", i <= step ? "bg-[var(--accent-bright)]" : "bg-[var(--surface-4)]")} />)}
+              </div>
+              <div key={step} className="fade mt-6 min-h-[150px]">
+                <StepVisual step={step} m={m} />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="pb-20 lg:py-[30vh]">
+          {steps.map((s, i) => (
+            <div key={s.t} ref={(el) => { refs.current[i] = el; }} data-step={i}
+              className={clsx("py-10 transition-opacity duration-500 lg:min-h-[44vh]", step === i ? "opacity-100" : "lg:opacity-35")}>
+              <div className="tabular text-small text-[var(--accent-bright)]">Step {i + 1}</div>
+              <h3 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.02em]">{s.t}</h3>
+              <p className="mt-3 max-w-lg text-body-lg leading-relaxed text-[var(--ink-secondary)]">{s.b}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StepVisual({ step, m }: { step: number; m: Metrics }) {
+  if (step === 0) {
+    const bars = Array.from({ length: 24 }, (_, i) => 30 + ((i * 37) % 55));
+    return (
+      <div>
+        <div className="flex h-24 items-end gap-1">{bars.map((h, i) => <span key={i} className="flex-1 rounded-t-[3px] bg-[var(--accent)] opacity-70" style={{ height: `${h}%` }} />)}</div>
+        <div className="mt-3 flex justify-between text-caption text-[var(--ink-muted)]"><span>2002</span><span>60 stocks ranked daily</span><span>2026</span></div>
+      </div>
+    );
+  }
+  if (step === 1) {
+    return (
+      <div className="space-y-1.5">
+        {[2013, 2016, 2019, 2022, 2025].map((y) => (
+          <div key={y} className="flex items-center gap-2 text-caption">
+            <span className="tabular w-10 text-[var(--ink-muted)]">{y}</span>
+            <span className="h-3 rounded-l-full bg-[var(--surface-4)]" style={{ width: `${(y - 2010) * 3.5}%` }} />
+            <span className="h-3 w-[10%] rounded-r-full bg-[var(--accent-bright)] shadow-[0_0_10px_rgb(16_185_129/0.6)]" />
+          </div>
+        ))}
+        <div className="pt-2 text-caption text-[var(--ink-muted)]">Grey: trained on · green: tested on · rank IC {m.ic.toFixed(3)} (t = {m.t.toFixed(1)})</div>
+      </div>
+    );
+  }
+  if (step === 2) {
+    return (
+      <div className="pt-4">
+        <div className="relative h-3 rounded-full bg-[var(--surface-3)]">
+          <span className="absolute inset-y-0 left-[20%] right-[24%] rounded-full bg-[var(--accent)] shadow-[0_0_14px_rgb(16_185_129/0.6)]" />
+          <span className="absolute -top-1.5 left-[46%] h-6 w-1 rounded bg-white" />
+        </div>
+        <div className="mt-3 flex justify-between text-small tabular"><span className="text-[var(--down)]">−5.1%</span><span className="text-[var(--ink-muted)]">likely</span><span className="text-[var(--up)]">+7.4%</span></div>
+        <div className="mt-4 text-caption text-[var(--ink-muted)]">{(m.coverage * 100).toFixed(0)}% of real outcomes landed inside the 80% range</div>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-[var(--radius)] border border-[var(--hairline)] p-4">
+      <div className="flex items-center justify-between text-small"><span className="font-semibold">BUY 12 ICICIBANK</span><span className="rounded-full bg-[rgb(245_158_11/0.12)] px-2 py-0.5 text-caption text-[var(--warning-ink)]">Paper</span></div>
+      <div className="mt-2 text-caption text-[var(--ink-muted)]">Ranked 1 of 60 · stop and target from forecast volatility</div>
+      <div className="mt-3 text-caption text-[var(--ink-secondary)]">“Top of the ranking on 1-month return vs its sector; regime normal, so 80% of the budget is invested.”</div>
+    </div>
+  );
+}
+
+/* ───────────────── build your own strategy ───────────────── */
+
+function BuildYourOwn({ start }: { start: string }) {
+  const steps = [
+    ["Say it in a sentence", "“Buy IT stocks when RSI drops below 30 and the price is above the 200-day average; sell at +8%, a 5% stop, or after 15 days.”"],
+    ["Check the rules", "WealthOS turns the sentence into rules you can read and edit: every condition, exit and position size, in plain English."],
+    ["Test it honestly", "On 1, 2 or 5 years of NSE prices, filled at the next open, with fees and slippage, against simply holding the same stocks."],
+    ["Run it on paper", "Confirm the capital and it trades after every close on your paper account, with each order's reason logged. Pause or stop it any time."],
+  ];
+  return (
+    <section id="build" className="mx-auto w-full max-w-[1320px] scroll-mt-20 px-5 py-24 sm:px-8">
+      <div className="grid gap-12 lg:grid-cols-[0.95fr_1.05fr] [&>*]:min-w-0">
         <Reveal>
-          <div className="label text-[var(--accent)]">{label}</div>
-          <h2 className="display mt-5 text-[clamp(2.2rem,4.2vw,3.6rem)] leading-[1.04]">{editorial(title)}</h2>
-          <p className="mt-6 max-w-[34rem] text-body-lg leading-relaxed text-[var(--ink-secondary)]">{body}</p>
-          <ul className="mt-7 space-y-3">
-            {points.map((p) => (
-              <li key={p} className="flex items-start gap-3 text-body">
-                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />{p}
+          <div className="text-small font-medium text-[var(--accent-bright)]">Your own strategies</div>
+          <h2 className="display mt-4 text-[clamp(2rem,3.8vw,3.2rem)] leading-[1.05]">An idea in words. <em>A tested strategy</em> in seconds.</h2>
+          <ol className="mt-8 space-y-6">
+            {steps.map(([t, b], i) => (
+              <li key={t} className="flex gap-4">
+                <span className="icon-tile h-9 w-9 shrink-0 !rounded-[10px] text-small font-semibold">{i + 1}</span>
+                <span><span className="block text-body-lg font-semibold">{t}</span><span className="mt-1 block text-body leading-relaxed text-[var(--ink-secondary)]">{b}</span></span>
               </li>
             ))}
-          </ul>
+          </ol>
+          <Link href={start} className="btn-glow mt-9 px-6 py-3 text-body">Build a strategy <span className="arrow">→</span></Link>
         </Reveal>
         <Reveal>
-          {visual}
+          <div className="glass glow-border space-y-4 rounded-[var(--radius-lg)] p-5">
+            <div className="ml-auto max-w-[88%] rounded-[16px] rounded-br-[4px] bg-[var(--surface-3)] px-4 py-3 text-small leading-relaxed">
+              Buy IT stocks when RSI drops below 30 and the price is above the 200-day average. Sell at +8%, a 5% stop, or after 15 days.
+            </div>
+            <div className="rounded-[14px] border border-[rgb(52_211_153/0.25)] bg-[var(--accent-wash)] p-4 text-small leading-relaxed">
+              <div className="text-caption font-semibold uppercase tracking-[0.12em] text-[var(--accent-bright)]">Rules</div>
+              <p className="mt-2"><span className="text-[var(--ink-muted)]">Stocks:</span> NIFTY 100 stocks in Information Technology</p>
+              <p className="mt-1 font-medium">Buy when RSI(14) is below 30 and Close is above SMA(200)</p>
+              <ul className="mt-1 list-disc pl-5 text-[var(--ink-secondary)]">
+                <li>Target: sell if it rises 8% above the entry</li><li>Stop: sell if it falls 5% below the entry</li><li>Time limit: sell after 15 sessions</li>
+              </ul>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[["Tested", "2 years"], ["Fills", "next open"], ["Costs", "0.1% + 0.05%"]].map(([k, v]) => (
+                <div key={k} className="rounded-[12px] border border-[var(--hairline)] p-3"><div className="text-caption text-[var(--ink-muted)]">{k}</div><div className="mt-1 text-small font-semibold">{v}</div></div>
+              ))}
+            </div>
+            <div className="flex items-center justify-between rounded-[14px] border border-[var(--hairline)] px-4 py-3">
+              <span className="text-small"><span className="font-semibold">Deploy on paper</span> <span className="text-[var(--ink-muted)]">· ₹1,00,000 · after each close</span></span>
+              <span className="rounded-full bg-[rgb(245_158_11/0.12)] px-2.5 py-0.5 text-caption text-[var(--warning-ink)]">Paper</span>
+            </div>
+          </div>
           <Illustrative className="mt-3 block text-right" />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ───────────────── questions ───────────────── */
+
+const QUESTIONS: [string, string][] = [
+  ["Is this real money?", "No. Every order, yours, Autopilot's and your strategies', is placed on a paper account at real NSE prices. Nothing reaches a broker or an exchange."],
+  ["Where do the prices come from?", "Yahoo Finance daily and delayed intraday prices for NSE, about 15 minutes behind. If you connect your own Upstox account, option chains and quotes come from it."],
+  ["Do I need to code to build a strategy?", "No. Describe it in a sentence; WealthOS shows the rules it understood, in plain English, and you can change any of them before testing."],
+  ["How honest are the backtests?", "Signals are read on a close and filled at the next open, every fill pays fees and slippage, and the indicators' warm-up period is excluded and shown. The universe is today's NIFTY 100, which flatters results, so each test is compared with simply holding the same stocks."],
+  ["What does the AI know about me?", "Only your WealthOS data: your paper account, your strategies and any holdings you import. Every figure it quotes comes from a WealthOS calculation and is checked before you see it."],
+  ["Can I use WealthOS from Claude or ChatGPT?", "Yes. Create a token in Settings → AI assistants and run the WealthOS MCP server; your assistant can then read the model picks, test strategies and paper trade, asking before any order."],
+  ["Is any of this investment advice?", "No. The models and backtests are research signals for learning and paper trading. Personalised investment advice in India requires SEBI registration."],
+];
+
+function Faq() {
+  return (
+    <section id="faq" className="mx-auto w-full max-w-[1320px] scroll-mt-20 px-5 py-24 sm:px-8">
+      <div className="grid gap-10 lg:grid-cols-[0.7fr_1.3fr] [&>*]:min-w-0">
+        <Reveal>
+          <div className="text-small font-medium text-[var(--accent-bright)]">Questions</div>
+          <h2 className="display mt-4 text-[clamp(2rem,3.6vw,3rem)] leading-[1.05]">Straight <em>answers.</em></h2>
+        </Reveal>
+        <Reveal>
+          <div className="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+            {QUESTIONS.map(([q, a]) => (
+              <details key={q} className="group py-1">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-body-lg font-medium [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span aria-hidden="true" className="text-[var(--ink-muted)] transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="pb-5 pr-8 text-body leading-relaxed text-[var(--ink-secondary)]">{a}</p>
+              </details>
+            ))}
+          </div>
         </Reveal>
       </div>
     </section>

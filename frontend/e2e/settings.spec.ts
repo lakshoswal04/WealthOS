@@ -14,7 +14,7 @@ test("the account menu reaches every settings page", async ({ page }) => {
     await expect(page.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Search stocks and indices");
+  await expect(page.getByRole("dialog")).toContainText("Search pages and stocks");
 });
 
 test("trading preferences save", async ({ page }) => {

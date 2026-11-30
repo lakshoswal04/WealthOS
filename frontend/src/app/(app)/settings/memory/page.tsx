@@ -52,7 +52,7 @@ export default function MemoryPage() {
       <h2 className="mt-10 flex items-center gap-2 text-h3 font-semibold">Your profile</h2>
       <p className="mt-3 text-body-lg text-[var(--ink-secondary)]">
         {state.memories.length === 0
-          ? <>Nothing remembered yet. As you chat about how you trade, your profile fills in here. <Link href="/home" className="text-[var(--series-1)] hover:underline">Go to chat</Link></>
+          ? <>Nothing remembered yet. As you chat about how you trade, your profile fills in here. <Link href="/ai" className="text-[var(--series-1)] hover:underline">Go to chat</Link></>
           : <>Facts you added, or that the assistant picked up from chat. Remove anything that is wrong.</>}
       </p>
       {error && <p className="mt-3 text-body text-[var(--down)]">{error}</p>}

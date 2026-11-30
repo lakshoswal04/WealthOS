@@ -21,7 +21,7 @@ function css(name: string, fallback: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-/** "#3fcf7f" + alpha -> "rgba(63, 207, 127, a)", for the chart's own colour parser. */
+/** "#34d399" + alpha -> "rgba(63, 207, 127, a)", for the chart's own colour parser. */
 function alpha(hex: string, a: number) {
   const h = hex.replace("#", "");
   if (h.length !== 6) return hex;
@@ -68,19 +68,19 @@ export const CandleChart = forwardRef<CandleChartHandle, {
   // Build the chart once per series type; data updates reuse it.
   useEffect(() => {
     if (!box.current) return;
-    const up = css("--up", "#3fcf7f"), down = css("--down", "#f2665e");
+    const up = css("--up", "#34d399"), down = css("--down", "#f05252");
     const c = createChart(box.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--ink-muted", "#8c8c8c"),
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--ink-muted", "#7d8782"),
                 fontSize: compact ? 10 : 11, attributionLogo: !compact },
-      grid: { vertLines: { color: css("--grid", "#1b1b1b") }, horzLines: { color: css("--grid", "#1b1b1b") } },
-      rightPriceScale: { borderColor: css("--hairline", "#222") },
-      timeScale: { borderColor: css("--hairline", "#222"), timeVisible: intraday, secondsVisible: false, rightOffset: 4 },
+      grid: { vertLines: { color: css("--grid", "rgba(255,255,255,0.06)") }, horzLines: { color: css("--grid", "rgba(255,255,255,0.06)") } },
+      rightPriceScale: { borderColor: css("--hairline", "rgba(255,255,255,0.07)") },
+      timeScale: { borderColor: css("--hairline", "rgba(255,255,255,0.07)"), timeVisible: intraday, secondsVisible: false, rightOffset: 4 },
       crosshair: { mode: CrosshairMode.Normal },
     });
     const series = kind === "candles"
       ? c.addSeries(CandlestickSeries, { upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down })
-      : c.addSeries(LineSeries, { color: css("--accent", "#e2b450"), lineWidth: 2 });
+      : c.addSeries(LineSeries, { color: css("--accent-bright", "#34d399"), lineWidth: 2 });
     main.current = series;
     if (volume) {
       vol.current = c.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
@@ -97,29 +97,6 @@ export const CandleChart = forwardRef<CandleChartHandle, {
     return () => { c.remove(); chart.current = null; main.current = null; vol.current = null; lines.current = []; plines.current = []; };
   }, [kind, volume, compact, intraday]);
 
-  // Theme switches recolour the chart in place (rebuilding it would drop its data).
-  useEffect(() => {
-    const apply = () => {
-      const c = chart.current;
-      if (!c) return;
-      const up = css("--up", "#2c6e48"), down = css("--down", "#b04a33"), grid = css("--grid", "#ebe6da");
-      c.applyOptions({
-        layout: { textColor: css("--ink-muted", "#666b61") },
-        grid: { vertLines: { color: grid }, horzLines: { color: grid } },
-        rightPriceScale: { borderColor: css("--hairline", "#e6e0d2") },
-        timeScale: { borderColor: css("--hairline", "#e6e0d2") },
-      });
-      if (kind === "candles") {
-        main.current?.applyOptions({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
-      } else {
-        main.current?.applyOptions({ color: css("--accent", "#1f4d3a") });
-      }
-    };
-    const watcher = new MutationObserver(apply);
-    watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => watcher.disconnect();
-  }, [kind]);
-
   // Data, overlays and price lines.
   useEffect(() => {
     const c = chart.current, s = main.current;
@@ -131,7 +108,7 @@ export const CandleChart = forwardRef<CandleChartHandle, {
       (s as ISeriesApi<"Line">).setData(bars.map((b) => ({ time: t(b), value: b.close })));
     }
     if (vol.current) {
-      const up = css("--up", "#3fcf7f"), down = css("--down", "#f2665e");
+      const up = css("--up", "#34d399"), down = css("--down", "#f05252");
       vol.current.setData(bars.map((b) => ({ time: t(b), value: b.volume || 0,
         color: alpha(b.close >= b.open ? up : down, 0.35) })));
     }
@@ -147,11 +124,11 @@ export const CandleChart = forwardRef<CandleChartHandle, {
     if (overlays.sma50) add(sma(bars, 50), css("--series-2", "#d95926"));
     if (overlays.ema9) add(ema(bars, 9), css("--series-7", "#9085e9"));
     if (overlays.ema21) add(ema(bars, 21), css("--series-5", "#d55181"));
-    if (overlays.vwap) add(vwap(bars), css("--accent", "#e2b450"));
+    if (overlays.vwap) add(vwap(bars), css("--accent", "#10b981"));
 
     for (const pl of plines.current) s.removePriceLine(pl);
     plines.current = priceLines.map((p) => s.createPriceLine({
-      price: p.price, title: p.title, color: p.color ?? css("--ink-muted", "#8c8c8c"), lineWidth: 1,
+      price: p.price, title: p.title, color: p.color ?? css("--ink-muted", "#7d8782"), lineWidth: 1,
       lineStyle: p.dashed === false ? LineStyle.Solid : LineStyle.Dashed, axisLabelVisible: true,
     }));
 

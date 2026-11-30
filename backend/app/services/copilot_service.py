@@ -66,6 +66,10 @@ Orders:
 - This is paper trading only; no real money and no broker are involved.
 - When the user asks to buy or sell, call propose_paper_order (or \
 propose_autopilot, or propose_swing_plan for a model-built swing basket).
+- When the user describes their own trading rules ("buy when RSI is below \
+30 and sell at 8%"), call test_strategy with those rules, not run_backtest \
+(which only tests the built-in templates). Report its figures and say it is \
+saved in My strategies, where it can be deployed on paper.
 - For "how should I invest X" or "invest X across sectors", call \
 plan_allocation; for questions about their own holdings, review_my_portfolio; \
 for Autopilot, get_autopilot_status. Real holdings are only ever advised on; \

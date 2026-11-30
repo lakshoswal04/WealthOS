@@ -2,25 +2,12 @@
 
 /**
  * Product previews for the landing page: small, faithful renderings of real
- * WealthOS screens (portfolio, health score, risk, the AI chat, Autopilot,
- * model picks, the option chain). They use the app's own tokens, so they
+ * WealthOS screens (the AI chat, Autopilot, model picks, the option chain). They use the app's own tokens, so they
  * follow the theme. The figures are illustrative and each preview says so.
  */
 
 import clsx from "clsx";
 import type { ReactNode } from "react";
-
-/* A deterministic, gently rising wealth path (no randomness, no live data). */
-function path(n = 64, w = 560, h = 180, seed = 3) {
-  const pts: [number, number][] = [];
-  let v = 0.32;
-  for (let i = 0; i < n; i++) {
-    v += 0.009 + Math.sin(i * 0.55 + seed) * 0.018 + Math.sin(i * 0.17) * 0.011;
-    pts.push([(i / (n - 1)) * w, h - Math.max(0.05, Math.min(0.95, v)) * h]);
-  }
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  return { line, area: `${line} L${w},${h} L0,${h} Z`, last: pts[pts.length - 1] };
-}
 
 export function Illustrative({ className }: { className?: string }) {
   return <span className={clsx("label text-[var(--ink-faint)]", className)}>Illustrative preview</span>;
@@ -28,143 +15,13 @@ export function Illustrative({ className }: { className?: string }) {
 
 export function Frame({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={clsx("rounded-[var(--radius-lg)] border border-[var(--hairline)] bg-[var(--surface-1)] shadow-[var(--lift-3)]", className)}>
+    <div className={clsx("glass glow-border rounded-[var(--radius-lg)] shadow-[var(--lift-3)]", className)}>
       {children}
-    </div>
-  );
-}
-
-export function FloatCard({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={clsx("rounded-[18px] border border-[var(--hairline)] bg-[var(--surface-1)] p-4 shadow-[var(--lift-3)]", className)}>
-      {children}
-    </div>
-  );
-}
-
-/* ─────────────────────────── portfolio ─────────────────────────── */
-
-export function PortfolioPreview() {
-  const p = path();
-  return (
-    <Frame className="overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-6">
-        <div>
-          <div className="label text-[var(--ink-muted)]">Total wealth</div>
-          <div className="serif tabular mt-1 text-[clamp(32px,6vw,44px)] leading-none">₹24,86,310</div>
-          <div className="mt-2 text-small text-[var(--up)]">▲ ₹3,12,480 (14.4%) this year</div>
-        </div>
-        <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1 text-caption">
-          {["1M", "6M", "1Y", "All"].map((t) => (
-            <span key={t} className={clsx("rounded-full px-2.5 py-0.5", t === "1Y" ? "bg-[var(--action)] text-[var(--action-ink)]" : "text-[var(--ink-muted)]")}>{t}</span>
-          ))}
-        </div>
-      </div>
-      <svg viewBox="0 0 560 180" className="mt-4 block h-[180px] w-full" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="wealth-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[45, 90, 135].map((y) => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="var(--grid)" strokeWidth="1" />)}
-        <path d={p.area} fill="url(#wealth-fill)" />
-        <path d={p.line} fill="none" stroke="var(--accent)" strokeWidth="2.2" className="draw" style={{ ["--len" as string]: 1400 }} />
-        <circle cx={p.last[0] - 2} cy={p.last[1]} r="4.5" fill="var(--accent)" stroke="var(--surface-1)" strokeWidth="2" />
-      </svg>
-      <div className="grid grid-cols-2 border-t border-[var(--hairline)] text-small sm:grid-cols-4">
-        {[["Equity", "62%"], ["Gold", "12%"], ["Bonds", "18%"], ["Cash", "8%"]].map(([k, v]) => (
-          <div key={k} className="border-r border-[var(--hairline)] px-5 py-3 last:border-0">
-            <div className="text-[var(--ink-muted)]">{k}</div>
-            <div className="tabular font-medium">{v}</div>
-          </div>
-        ))}
-      </div>
-    </Frame>
-  );
-}
-
-export function HealthRing({ score = 78, size = 92 }: { score?: number; size?: number }) {
-  const r = size / 2 - 7;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="flex items-center gap-4">
-      <svg width={size} height={size} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth="7" />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round"
-          strokeDasharray={`${(score / 100) * c} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-        <text x="50%" y="54%" textAnchor="middle" dominantBaseline="middle" className="serif" fontSize={size * 0.32} fill="var(--ink-primary)">{score}</text>
-      </svg>
-      <div>
-        <div className="label text-[var(--ink-muted)]">Health score</div>
-        <div className="mt-1 text-body font-medium">Good, room to diversify</div>
-        <div className="text-caption text-[var(--ink-muted)]">Concentration is the weakest of 6 parts</div>
-      </div>
-    </div>
-  );
-}
-
-export function RiskBar() {
-  return (
-    <div className="w-[260px]">
-      <div className="flex items-baseline justify-between">
-        <span className="label text-[var(--ink-muted)]">Risk</span>
-        <span className="text-caption text-[var(--ink-muted)]">target 18%</span>
-      </div>
-      <div className="serif tabular mt-1 text-[28px] leading-none">14.2% <span className="text-body text-[var(--ink-muted)]">volatility</span></div>
-      <div className="relative mt-3 h-2 rounded-full bg-[var(--surface-3)]">
-        <div className="h-2 rounded-full bg-[var(--sage)]" style={{ width: "57%" }} />
-        <span className="absolute -top-1 h-4 w-[2px] rounded bg-[var(--ink-primary)]" style={{ left: "72%" }} />
-      </div>
-      <div className="mt-2 text-caption text-[var(--ink-muted)]">Within a moderate profile</div>
-    </div>
-  );
-}
-
-export function InsightCard() {
-  return (
-    <div className="w-[290px]">
-      <div className="flex items-center gap-2">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] text-[var(--accent-ink)]">AI</span>
-        <span className="label text-[var(--ink-muted)]">Insight</span>
-      </div>
-      <p className="mt-2 text-small leading-relaxed text-[var(--ink-primary)]">
-        TCS is <b>31%</b> of your portfolio, above the 18% a moderate profile holds in one stock. Two of your
-        holdings rank in the models&apos; bottom fifth for the next two weeks.
-      </p>
-      <div className="mt-2 text-caption text-[var(--accent)]">✓ every figure checked against your data</div>
     </div>
   );
 }
 
 /* ─────────────────────────── showcases ─────────────────────────── */
-
-export function ConcentrationBento() {
-  const rows = [["Information Technology", 0.38], ["Financial Services", 0.27], ["Energy", 0.14], ["FMCG", 0.11], ["Others", 0.1]] as const;
-  return (
-    <div className="grid gap-4 sm:grid-cols-[1.1fr_1fr]">
-      <Frame className="p-6 sm:row-span-2"><HealthRing score={78} size={110} />
-        <div className="mt-6 space-y-3">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <div className="flex justify-between text-small"><span>{k}</span><span className="tabular text-[var(--ink-muted)]">{Math.round(v * 100)}%</span></div>
-              <div className="mt-1 h-1.5 rounded-full bg-[var(--surface-3)]"><div className="h-1.5 rounded-full bg-[var(--accent)]" style={{ width: `${v * 100 / 0.4}%`, opacity: 0.35 + v * 1.6 }} /></div>
-            </div>
-          ))}
-        </div>
-      </Frame>
-      <Frame className="p-6"><RiskBar /></Frame>
-      <Frame className="p-6">
-        <div className="label text-[var(--ink-muted)]">Drawdown, worst</div>
-        <div className="serif tabular mt-1 text-[28px] leading-none">−11.8%</div>
-        <svg viewBox="0 0 240 60" className="mt-3 h-14 w-full" aria-hidden="true">
-          <path d="M0,4 L30,6 L60,18 L80,42 L100,34 L130,22 L160,12 L200,8 L240,5" fill="none" stroke="var(--down)" strokeWidth="2" />
-        </svg>
-        <div className="text-caption text-[var(--ink-muted)]">Recovered in 74 days</div>
-      </Frame>
-    </div>
-  );
-}
 
 export function ChatPreview() {
   return (

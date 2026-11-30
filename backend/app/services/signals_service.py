@@ -365,6 +365,32 @@ def regime() -> dict:
     return {**snap.regime, "disclaimer": DISCLAIMER}
 
 
+PREVIEW_FIELDS = ("symbol", "name", "sector", "rank", "of", "percentile", "last_close", "range_10d", "drivers")
+
+
+def preview(limit: int = 5) -> dict:
+    """Today's top picks for the public landing page.
+
+    The same cached ranking signed-in users see, cut to the fields that say
+    nothing about any account: no stops or targets (those depend on a risk
+    profile) and no per-model scores.
+    """
+    snap = snapshot()
+    n = len(snap.table)
+    profile = profile_for(None)
+    picks = [{k: v for k, v in row_view(sym, r, profile, n).items() if k in PREVIEW_FIELDS}
+             for sym, r in snap.table.head(limit).iterrows()]
+    reg = snap.regime
+    return {
+        "as_of": str(snap.as_of.date()),
+        "horizon_sessions": sf.HORIZON,
+        "universe_size": n,
+        "regime": {k: reg.get(k) for k in ("available", "state", "probabilities", "as_of", "base_exposure")},
+        "picks": picks,
+        "disclaimer": DISCLAIMER,
+    }
+
+
 def profile_exposure(snap: Snapshot, profile: RiskProfile) -> float:
     if not snap.regime.get("available"):
         return profile.max_exposure * 0.8

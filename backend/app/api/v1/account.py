@@ -12,10 +12,11 @@ from urllib.parse import quote_plus
 
 from fastapi.responses import RedirectResponse
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, SessionUser, DbSession
 from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.models import Memory
+from app.services import token_service
 from app.services import account_service as acct
 from app.services import broker_service
 
@@ -112,25 +113,53 @@ def list_brokers(user: CurrentUser, db: DbSession) -> dict:
 
 
 @router.put("/brokers/upstox")
-def save_upstox(payload: UpstoxAppIn, user: CurrentUser, db: DbSession) -> dict:
+def save_upstox(payload: UpstoxAppIn, user: SessionUser, db: DbSession) -> dict:
     return _broker_guard(lambda: broker_service.save_app_credentials(db, user, payload.api_key, payload.api_secret))
 
 
 @router.post("/brokers/upstox/login")
-def upstox_login(user: CurrentUser, db: DbSession) -> dict:
+def upstox_login(user: SessionUser, db: DbSession) -> dict:
     """The Upstox authorise URL for this user; the browser goes there next."""
     return _broker_guard(lambda: broker_service.begin_login(db, user))
 
 
 @router.post("/brokers/upstox/sync")
-def upstox_sync(user: CurrentUser, db: DbSession) -> dict:
+def upstox_sync(user: SessionUser, db: DbSession) -> dict:
     """Import real Upstox holdings into Portfolio → Analysis."""
     return _broker_guard(lambda: broker_service.sync_holdings(db, user))
 
 
 @router.delete("/brokers/upstox")
-def upstox_disconnect(user: CurrentUser, db: DbSession, forget: bool = False) -> dict:
+def upstox_disconnect(user: SessionUser, db: DbSession, forget: bool = False) -> dict:
     return broker_service.disconnect(db, user, forget_credentials=forget)
+
+
+# --------------------------------------------------------------------------
+# Personal access tokens (for the WealthOS MCP server and similar tools)
+# --------------------------------------------------------------------------
+
+class TokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@router.get("/tokens")
+def list_tokens(user: SessionUser, db: DbSession) -> dict:
+    return {"tokens": token_service.list_tokens(db, user)}
+
+
+@router.post("/tokens", status_code=status.HTTP_201_CREATED)
+def create_token(payload: TokenIn, user: SessionUser, db: DbSession) -> dict:
+    """The token is in this response only; store it now."""
+    try:
+        return token_service.create(db, user, payload.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.delete("/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_token(token_id: int, user: SessionUser, db: DbSession) -> None:
+    if not token_service.revoke(db, user, token_id):
+        raise HTTPException(status_code=404, detail="No such token.")
 
 
 # --------------------------------------------------------------------------
@@ -147,7 +176,7 @@ class AccountDelete(BaseModel):
 
 
 @router.post("/password")
-def change_password(payload: PasswordChange, user: CurrentUser, db: DbSession) -> dict:
+def change_password(payload: PasswordChange, user: SessionUser, db: DbSession) -> dict:
     if not verify_password(payload.current_password, user.hashed_password):
         raise HTTPException(status_code=403, detail="The current password is wrong.")
     user.hashed_password = hash_password(payload.new_password)
@@ -156,7 +185,7 @@ def change_password(payload: PasswordChange, user: CurrentUser, db: DbSession) -
 
 
 @router.post("/delete")
-def delete_account(payload: AccountDelete, user: CurrentUser, db: DbSession) -> dict:
+def delete_account(payload: AccountDelete, user: SessionUser, db: DbSession) -> dict:
     """Delete the account and everything it owns (cascades). Irreversible."""
     if not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=403, detail="The password is wrong.")

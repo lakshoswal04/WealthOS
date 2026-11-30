@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1 import (
     account, alerts, analytics, auth, autopilot, chat, copilot, goals, ideas, insights, linking, markets,
-    options, paper, portfolio, research, screeners, signals, tools,
+    options, paper, portfolio, research, screeners, signals, strategies, tools,
 )
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -246,5 +246,6 @@ app.include_router(account.router, prefix=settings.api_v1_prefix)
 app.include_router(tools.router, prefix=settings.api_v1_prefix)
 app.include_router(signals.router, prefix=settings.api_v1_prefix)
 app.include_router(autopilot.router, prefix=settings.api_v1_prefix)
+app.include_router(strategies.router, prefix=settings.api_v1_prefix)
 app.include_router(signals.advisor_router, prefix=settings.api_v1_prefix)
 app.include_router(account.callback_router, prefix=settings.api_v1_prefix)

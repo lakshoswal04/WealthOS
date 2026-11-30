@@ -28,6 +28,12 @@ def regime(user: CurrentUser) -> dict:
     return signals_service.regime()
 
 
+@router.get("/preview")
+def preview() -> dict:
+    """Today's top five picks with no account: the landing page's live demo."""
+    return signals_service.preview(5)
+
+
 @router.get("/leaderboard")
 def leaderboard(user: CurrentUser, db: DbSession) -> dict:
     return forward_test_service.leaderboard(db)

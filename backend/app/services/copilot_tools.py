@@ -357,6 +357,33 @@ def propose_autopilot(db: Session, user: User, amount: float = 50_000, **_: Any)
     return preview
 
 
+def test_strategy(db: Session, user: User, **spec: Any) -> dict:
+    """Validate rules the user described, backtest them on two years and save them to My strategies."""
+    from pydantic import ValidationError
+
+    from app.services import strategy_engine, strategy_service
+
+    try:
+        parsed = strategy_engine.StrategySpec.model_validate(spec)
+    except ValidationError as exc:
+        return {"available": False, "reason": "The rules are not valid: "
+                + "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()[:5])}
+    try:
+        result = strategy_engine.backtest(parsed, 2)
+        saved = strategy_service.create(db, user, parsed, description=None)
+    except strategy_engine.StrategyError as exc:
+        return {"available": False, "reason": str(exc)}
+    return {
+        "strategy_id": saved["id"], "name": parsed.name, "rules": result["rules"],
+        **{k: result[k] for k in ("total_return_pct", "annualized_return_pct", "max_drawdown_pct", "sharpe_ratio",
+                                   "benchmark_return_pct", "trades", "open_positions", "win_rate_pct",
+                                   "avg_trade_pct", "avg_hold_sessions")},
+        "disclosures": result["disclosures"],
+        "note": "Saved to My strategies. It can be edited, re-tested over 1, 2 or 5 years, and deployed on paper there; "
+                "nothing has been traded.",
+    }
+
+
 # --------------------------------------------------------------------------
 # Tool schemas
 # --------------------------------------------------------------------------
@@ -580,6 +607,23 @@ TRADING_TOOL_SCHEMAS = [
     ),
 ]
 
+def _strategy_tool() -> dict:
+    from app.services.strategy_parser import TOOL
+
+    return {
+        "name": "test_strategy",
+        "description": (
+            "Turn a trading strategy the user describes (what to buy, when to buy, when to sell, how much) into "
+            "structured rules, backtest them on two years of NSE daily prices with fees and slippage, and save "
+            "them to the user's My strategies. Use for 'test/backtest/build a strategy that buys when ...'. "
+            "Long-only, daily bars, NIFTY 100 stocks only. If the user gave no exit, add an 8% stop and a "
+            "20-session time limit and say so. Never trades."),
+        "input_schema": TOOL["input_schema"],
+    }
+
+
+TRADING_TOOL_SCHEMAS.append(_strategy_tool())
+
 PORTFOLIO_TOOL_NAMES = [t["name"] for t in TOOL_SCHEMAS]
 TOOL_SCHEMAS = TOOL_SCHEMAS + TRADING_TOOL_SCHEMAS
 
@@ -607,6 +651,7 @@ TOOL_FUNCTIONS: dict[str, Callable] = {
     "get_autopilot_status": get_autopilot_status,
     "get_market_regime": get_market_regime,
     "propose_swing_plan": propose_swing_plan,
+    "test_strategy": test_strategy,
 }
 
 

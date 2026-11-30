@@ -62,7 +62,7 @@ export function Composer({ onSubmit, busy, placeholder, large = false, value, on
   };
 
   return (
-    <div className={clsx("flex items-end gap-2 rounded-[32px] border border-[var(--hairline-strong)] bg-[var(--surface-1)] shadow-[var(--lift-2)] transition-colors focus-within:border-[var(--ink-muted)]",
+    <div className={clsx("glass flex items-end gap-2 rounded-[32px] !bg-[rgb(11_16_14/0.75)] transition-[border-color,box-shadow] duration-300 focus-within:border-[rgb(52_211_153/0.45)] focus-within:shadow-[0_0_0_4px_rgb(16_185_129/0.1),0_0_50px_-10px_rgb(16_185_129/0.5)]",
       large ? "px-4 py-3" : "px-3 py-2")}>
       <span className="mb-2.5 hidden text-[var(--ink-secondary)] sm:block" title="Ask anything about markets, a stock or your paper portfolio"><Icon name="plus" size={20} /></span>
       <textarea ref={ref} rows={1} value={text} onChange={(e) => setText(e.target.value)}
@@ -75,7 +75,7 @@ export function Composer({ onSubmit, busy, placeholder, large = false, value, on
       <button type="button" aria-label="Voice (coming soon)" title="Voice input is not supported yet" disabled
         className="mb-1.5 hidden rounded-full p-2 text-[var(--ink-faint)] sm:block"><Icon name="mic" size={20} /></button>
       <button type="button" onClick={send} disabled={busy || !text.trim()} aria-label="Send"
-        className={clsx("mb-0.5 flex shrink-0 items-center justify-center rounded-full bg-[var(--action)] text-[var(--action-ink)] transition-opacity disabled:opacity-60",
+        className={clsx("btn-glow mb-0.5 shrink-0 justify-center disabled:opacity-50 disabled:shadow-none",
           large ? "h-14 w-14" : "h-11 w-11")}>
         {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--surface-4)] border-t-[var(--action-ink)]" />
           : <Icon name="wave" size={large ? 24 : 20} strokeWidth={2} />}
@@ -89,7 +89,7 @@ export function ChipRow({ onPick }: { onPick: (prompt: string) => void }) {
     <div className="flex flex-wrap justify-center gap-3">
       {CHIPS.map((c) => (
         <button key={c.key} onClick={() => onPick(c.prompt)}
-          className="flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] px-5 py-2.5 text-body-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--ink-primary)]">
+          className="flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[rgb(255_255_255/0.025)] px-5 py-2.5 text-body-lg text-[var(--ink-secondary)] transition-all hover:-translate-y-0.5 hover:border-[rgb(52_211_153/0.4)] hover:text-[var(--ink-primary)] hover:shadow-[0_0_24px_-8px_rgb(16_185_129/0.6)]">
           <Icon name={c.icon} size={17} /> {c.label}
         </button>
       ))}
@@ -203,6 +203,20 @@ function Card({ card, compact }: { card: ChatCard; compact: boolean }) {
           <Fig label="P&L" value={`${card.pnl >= 0 ? "+" : ""}${inr(card.pnl, 0)}`} />
         </div>
         {card.holdings.length > 0 && <p className="mt-2 text-small text-[var(--ink-secondary)]">{card.holdings.map((h) => `${h.symbol} ×${h.quantity}`).join(", ")}</p>}
+      </Shell>
+    );
+    case "strategy": return (
+      <Shell title={<span className="flex items-center gap-2"><Icon name="flask" size={15} className="text-[var(--accent)]" /> {card.name}</span>}
+        aside={<Link href={`/strategies/${card.strategy_id}`} className="text-small text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">Open in builder →</Link>}>
+        <p className="text-small font-medium">{card.rules.entry}</p>
+        <p className="mt-0.5 text-small text-[var(--ink-secondary)]">{card.rules.exits.join(" · ")}</p>
+        <div className="mt-3 grid grid-cols-4 gap-3">
+          <Fig label="Return" value={<span className={tone(card.total_return_pct)}>{pct(card.total_return_pct)}</span>} />
+          <Fig label="Held equally" value={pct(card.benchmark_return_pct)} />
+          <Fig label="Max DD" value={pct(card.max_drawdown_pct)} />
+          <Fig label="Trades" value={card.trades} />
+        </div>
+        <p className="mt-2 text-micro text-[var(--ink-faint)]">{card.rules.universe} · {card.disclosures.window.start} → {card.disclosures.window.end} · saved in My strategies · nothing traded</p>
       </Shell>
     );
     case "backtest": return <BacktestCard card={card} compact={compact} />;

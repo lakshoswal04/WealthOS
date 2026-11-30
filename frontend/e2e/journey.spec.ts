@@ -3,9 +3,7 @@ import { cleanupAccounts, track } from "./helpers";
 
 /**
  * The end-to-end journey the project demonstration follows:
- * register → import holdings → analytics → risk → goal → health score →
- * insights → the AI chat. The analytics live under /analysis since the
- * trading surfaces took the top level; trading has its own spec.
+ * register → import holdings → the AI reviews them. Trading has its own spec.
  */
 
 const API = process.env.E2E_API_URL ?? "http://127.0.0.1:8010";
@@ -74,58 +72,10 @@ test("the full demonstration journey works end to end", async ({ page }) => {
 
   // The HDFCBANK-style cost-basis warning only fires on affected symbols;
   // here we simply assert the import succeeded and linked onward.
-  await page.getByRole("link", { name: "See your dashboard" }).click();
-  await page.waitForURL("**/analysis/overview");
-
-  // ---- overview ----
-  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
-  await expect(page.getByText("Total value")).toBeVisible();
-  await expect(page.getByText("Asset allocation")).toBeVisible();
-  // A real figure, not a placeholder.
-  await expect(page.locator("text=/₹[0-9,]+/").first()).toBeVisible();
-
-  // ---- portfolio ----
-  await page.getByRole("link", { name: "Holdings", exact: true }).click();
-  await page.waitForURL("**/analysis/holdings");
-  await expect(page.getByText("6 holdings")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("RELIANCE").first()).toBeVisible();
-  await expect(page.getByText("Sector exposure")).toBeVisible();
-
-  // ---- risk ----
-  await page.getByRole("link", { name: "Risk", exact: true }).click();
-  await page.waitForURL("**/analysis/risk");
-  await expect(page.getByRole("heading", { name: "Risk", exact: true })).toBeVisible();
-  await expect(page.getByText("Sharpe ratio").first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Max drawdown")).toBeVisible();
-  await expect(page.getByText("Correlation").first()).toBeVisible();
-  // Assumptions must travel with the numbers.
-  await expect(page.getByText("How these were computed")).toBeVisible();
-
-  // ---- goals ----
-  await page.getByRole("link", { name: "Goals", exact: true }).click();
-  await page.waitForURL("**/analysis/goals");
-  await page.getByRole("button", { name: "New goal" }).click();
-  await page.getByLabel("Name").fill("Retirement");
-  await page.getByLabel("Target amount (₹)").fill("25000000");
-  await page.getByLabel("Target date").fill("2046-04-01");
-  await page.getByLabel("Monthly contribution (₹)").fill("40000");
-  await page.getByRole("button", { name: "Create goal" }).click();
-
-  await page.getByText("Retirement").first().click();
-  await expect(page.getByText("Scenarios")).toBeVisible({ timeout: 20_000 });
-  // A projection must present a range and never read as a promise.
-  await expect(page.getByText("pessimistic")).toBeVisible();
-  await expect(page.getByText(/not a prediction/)).toBeVisible();
-
-  // ---- insights ----
-  await page.getByRole("link", { name: "Insights", exact: true }).click();
-  await page.waitForURL("**/analysis/insights");
-  await expect(page.getByRole("heading", { name: "Portfolio Health Score" })).toBeVisible({ timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: "What moves the score" })).toBeVisible({ timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: "Wealth forecast" })).toBeVisible();
+  await page.getByRole("link", { name: /Ask the AI to review it/ }).click();
+  await page.waitForURL("**/ai?prompt=*");
 
   // ---- AI chat (formerly the Copilot page) ----
-  await page.goto("/home");
   await page.getByLabel("Message the AI").fill("Why is my portfolio risky?");
   await page.getByLabel("Message the AI").press("Enter");
   // Every figure in the answer must be traceable to a backend measurement.
@@ -154,20 +104,6 @@ test("a malformed CSV is rejected in full and says why", async ({ page }) => {
   await expect(outcome).toHaveText("Rejected");
   await expect(page.getByText(/Nothing was saved/)).toBeVisible();
   await expect(page.getByText(/not a supported symbol/)).toBeVisible();
-
-  // The valid row must not have been written either.
-  await page.goto("/analysis/holdings");
-  await expect(page.getByText("Nothing held yet")).toBeVisible({ timeout: 15_000 });
-});
-
-test("an empty portfolio explains itself instead of showing broken charts", async ({ page }) => {
-  await register(page);
-
-  await page.goto("/analysis/overview");
-  await expect(page.getByText("No holdings yet")).toBeVisible({ timeout: 15_000 });
-
-  await page.goto("/analysis/risk");
-  await expect(page.getByText("Not enough history")).toBeVisible({ timeout: 15_000 });
 });
 
 test("protected pages redirect an anonymous visitor to sign in", async ({ page }) => {
@@ -179,9 +115,9 @@ test("protected pages redirect an anonymous visitor to sign in", async ({ page }
   }
 });
 
-test("old analytics links redirect to their new home", async ({ page }) => {
+test("old links redirect to their new home", async ({ page }) => {
   await register(page);
-  for (const [from, to] of [["/overview", "/analysis/overview"], ["/risk", "/analysis/risk"],
+  for (const [from, to] of [["/overview", "/portfolio"], ["/analysis/insights", "/portfolio"],
                             ["/research", "/analysis/model-lab"], ["/copilot", "/home"]]) {
     await page.goto(from);
     await page.waitForURL(`**${to}`, { timeout: 15_000 });
@@ -196,7 +132,7 @@ test("the landing page is public and routes to sign-up", async ({ page }) => {
 
   // An anonymous visitor must land here, not be bounced to a login form.
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your wealth.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Trade on paper");
 
   // The models' measured record is read from the pipeline reports at runtime.
   await page.locator("#method").scrollIntoViewIfNeeded();
@@ -249,37 +185,4 @@ test("the Data Quality page shows the corporate-action finding", async ({ page }
   await expect(page.getByText("Sharpe sign flips")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Joining the sources" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The synthetic cohort" })).toBeVisible();
-});
-
-test("the scenario simulator responds to input", async ({ page }) => {
-  test.setTimeout(90_000);
-  await register(page);
-  await importHoldings(page);
-
-  await page.goto("/analysis/goals");
-  await page.getByRole("button", { name: "New goal" }).click();
-  await page.getByLabel("Name").fill("Retirement");
-  await page.getByLabel("Target amount (₹)").fill("25000000");
-  await page.getByLabel("Target date").fill("2046-04-01");
-  await page.getByLabel("Monthly contribution (₹)").fill("20000");
-  await page.getByRole("button", { name: "Create goal" }).click();
-  await page.getByText("Retirement").first().click();
-
-  await expect(page.getByText("What would it take?")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Chance of reaching the target")).toBeVisible();
-
-  // Scoped to the simulator: a bare percentage selector also matches the
-  // goal card's progress figure elsewhere on the page.
-  const probability = page.getByTestId("success-probability");
-  await expect(probability).toBeVisible();
-
-  // A projection must never read as a promise.
-  await expect(page.getByText(/not a prediction/).first()).toBeVisible();
-
-  // Raising the contribution must change the answer.
-  const before = await probability.textContent();
-  await page.getByLabel("Monthly contribution").fill("250000");
-  await expect
-    .poll(async () => probability.textContent(), { timeout: 15_000 })
-    .not.toBe(before);
 });

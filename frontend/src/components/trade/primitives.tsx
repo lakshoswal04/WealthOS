@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Unavailable } from "@/lib/clients/http";
 import type { PriceSource } from "@/lib/trade-api";
 import { pct, tone } from "@/lib/tfmt";
@@ -10,6 +11,8 @@ import { pct, tone } from "@/lib/tfmt";
 
 const PATHS: Record<string, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+  home: <><path d="M4 11 12 4l8 7" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-5h4v5" /></>,
+  pin: <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />,
   sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   bell: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
@@ -149,7 +152,7 @@ export function Segmented<T extends string>({ options, value, onChange, size = "
         <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}
           className={clsx("rounded-full font-medium transition-colors",
             size === "sm" ? "px-3 py-1 text-small" : "px-4 py-1.5 text-body",
-            o.value === value ? "bg-[var(--action)] text-[var(--action-ink)]"
+            o.value === value ? "bg-[linear-gradient(180deg,#34d399,#10b981)] text-[#03140d] shadow-[0_4px_16px_-4px_rgb(16_185_129/0.6)]"
               : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]")}>
           {o.label}
         </button>
@@ -168,7 +171,7 @@ export function TextTabs<T extends string>({ options, value, onChange, size = "l
         <button key={o.value} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}
           className={clsx("-mb-px border-b-2 pb-2 font-medium transition-colors",
             size === "lg" ? "text-h3" : "text-body-lg",
-            o.value === value ? "border-[var(--accent)] text-[var(--ink-primary)]"
+            o.value === value ? "border-[var(--accent-bright)] text-[var(--ink-primary)] [text-shadow:0_0_18px_rgb(16_185_129/0.35)]"
               : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]")}>
           {o.label}
           {o.count !== undefined && <span className="ml-1.5 text-small text-[var(--ink-muted)]">{o.count}</span>}
@@ -180,7 +183,7 @@ export function TextTabs<T extends string>({ options, value, onChange, size = "l
 
 export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={clsx("rounded-[var(--radius-lg)] border border-[var(--hairline)] bg-[var(--surface-1)] shadow-[var(--lift-1)]", className)}>
+    <div {...rest} className={clsx("card-glass rounded-[var(--radius-lg)] border transition-colors", className)}>
       {children}
     </div>
   );
@@ -215,11 +218,14 @@ export function Modal({ open, onClose, title, children, width = 440 }: {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Portalled to <body>: a page's entry animation leaves a transform on its
+  // container, and a transformed ancestor would pin this "fixed" layer to the
+  // page instead of the window.
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}
-        className="fade w-full rounded-[var(--radius-lg)] border border-[var(--hairline-strong)] bg-[var(--surface-1)] shadow-[var(--lift-3)]"
+        className="fade flex max-h-[calc(100vh-2rem)] w-full flex-col rounded-[var(--radius-lg)] border border-[var(--hairline-strong)] bg-[var(--surface-1)] shadow-[var(--lift-3)]"
         style={{ maxWidth: width }}>
         <div className="flex items-center justify-between border-b border-[var(--hairline)] px-5 py-3.5">
           <div className="text-body-lg font-medium">{title}</div>
@@ -227,9 +233,10 @@ export function Modal({ open, onClose, title, children, width = 440 }: {
             <Icon name="x" size={16} />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

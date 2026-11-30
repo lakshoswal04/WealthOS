@@ -1,0 +1,4 @@
+# The WealthOS MCP server runs on your own computer, next to Claude Desktop or
+# another MCP client. It is not part of the backend deploy.
+mcp>=2.3,<3
+httpx>=0.27

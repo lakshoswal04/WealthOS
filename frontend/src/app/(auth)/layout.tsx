@@ -1,41 +1,36 @@
-import Link from "next/link";
-import { HealthRing } from "@/components/marketing/previews";
+"use client";
 
+import Link from "next/link";
+import { Wordmark } from "@/components/marketing/chrome";
+import { StaticGlobe } from "@/components/three/globe";
+
+/** Sign-in and sign-up: one centred card, nothing to distract from it. */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
-      <section className="flex flex-col p-6 sm:p-10">
-        <Link href="/" className="display text-[28px] font-normal leading-none">Wealth<span className="metal">OS</span></Link>
-        <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-sm">{children}</div>
-        </div>
-        <p className="text-caption text-[var(--ink-muted)]">Paper trading only · research signals, not investment advice</p>
-      </section>
+    <div className="relative isolate flex min-h-screen flex-col items-center overflow-x-clip px-5 py-8">
+      <div aria-hidden="true" className="grid-bg absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="glow-orb absolute left-1/2 top-24 -z-10 h-[420px] w-[620px] -translate-x-1/2" />
 
-      {/* The editorial panel: what WealthOS is, in one line and one picture. */}
-      <section className="on-accent relative hidden overflow-hidden bg-[var(--accent)] p-12 text-[var(--accent-ink)] lg:flex lg:flex-col lg:justify-between">
-        <div className="label opacity-70">Personal wealth intelligence</div>
-        <div>
-          <h2 className="display max-w-lg text-[clamp(2.6rem,4vw,3.8rem)] leading-[1.02]">
-            Your portfolio, <em>measured</em> rather than guessed at.
-          </h2>
-          <p className="mt-6 max-w-md text-body-lg leading-relaxed opacity-80">
-            Real NSE prices, models tested since 2013, and an assistant that can only quote figures WealthOS computed.
-          </p>
-          <div className="mt-10 w-fit rounded-[18px] bg-[var(--surface-1)] p-5 text-[var(--ink-primary)] shadow-[var(--lift-3)]">
-            <HealthRing />
-            <div className="label mt-3 text-[var(--ink-faint)]">Illustrative preview</div>
-          </div>
-        </div>
-        <dl className="grid grid-cols-3 gap-6 border-t border-[color-mix(in_oklab,var(--accent-ink)_22%,transparent)] pt-6">
-          {[["24 yrs", "of NSE history"], ["2013–26", "walk-forward tested"], ["100%", "AI figures checked"]].map(([v, l]) => (
+      <div className="flex w-full max-w-[1100px] items-center justify-between">
+        <Link href="/"><Wordmark className="text-[20px]" /></Link>
+        <Link href="/" className="text-small text-[var(--ink-muted)] hover:text-[var(--ink-primary)]">← Back to the site</Link>
+      </div>
+
+      <main className="flex w-full flex-1 flex-col items-center justify-center py-10">
+        <div aria-hidden="true" className="mb-[-28px] w-[72px] opacity-80"><StaticGlobe /></div>
+        <div className="glass glow-border w-full max-w-md rounded-[var(--radius-lg)] p-7 sm:p-9">{children}</div>
+        <dl className="mt-8 grid w-full max-w-md grid-cols-3 gap-4 text-center">
+          {[["24 yrs", "NSE history"], ["2013–26", "walk-forward tested"], ["₹10L", "paper money"]].map(([v, l]) => (
             <div key={l}>
-              <dt className="serif tabular text-[26px] leading-none">{v}</dt>
-              <dd className="mt-1.5 text-caption opacity-70">{l}</dd>
+              <dt className="sr-only">{l}</dt>
+              <dd className="tabular text-[18px] font-semibold text-[var(--accent-bright)]">{v}</dd>
+              <dd className="mt-0.5 text-caption text-[var(--ink-muted)]">{l}</dd>
             </div>
           ))}
         </dl>
-      </section>
+      </main>
+
+      <p className="text-caption text-[var(--ink-faint)]">Paper trading only · research signals, not investment advice</p>
     </div>
   );
 }

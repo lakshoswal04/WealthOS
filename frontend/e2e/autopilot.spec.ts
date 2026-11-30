@@ -37,11 +37,11 @@ test("an amount is planned across chosen sectors", async ({ page }) => {
 });
 
 test("a new account's review asks for real holdings instead of inventing them", async ({ page }) => {
-  await page.goto("/analysis/overview");
-  await expect(page.getByText("No holdings yet")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("link", { name: "Import holdings" })).toBeVisible();
-  // The chat says the same instead of inventing a portfolio.
-  await page.goto("/home?prompt=Review%20my%20portfolio");
+  // The chat says there is nothing to review instead of inventing a portfolio.
+  await page.goto("/ai?prompt=Review%20my%20portfolio");
   await page.getByRole("button", { name: /send/i }).first().click();
-  await expect(page.getByText(/No holdings imported yet/).first()).toBeVisible({ timeout: 60_000 });
+  // The model words it freely; what matters is that it points to importing
+  // real holdings and quotes no portfolio figures.
+  await expect(page.getByText(/import (a CSV|your holdings)|sync (your )?Upstox/i).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^0 figures verified/).first()).toBeVisible();
 });

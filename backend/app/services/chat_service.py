@@ -100,6 +100,8 @@ def _cards(tool_calls: list[dict], tool_outputs: list[dict]) -> list[dict]:
             cards.append({"type": "portfolio_review", **output})
         elif tool == "get_autopilot_status":
             cards.append({"type": "autopilot_status", **output})
+        elif tool == "test_strategy":
+            cards.append({"type": "strategy", **output})
     return cards
 
 

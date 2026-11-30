@@ -117,7 +117,8 @@ def test_capabilities_describes_the_active_mode(client):
     assert {"get_portfolio_summary", "get_risk_metrics", "get_health_score"} <= names
     assert {"get_quote", "get_option_chain_summary", "propose_paper_order"} <= names
     assert {"get_model_signals", "get_market_regime", "propose_swing_plan"} <= names
-    assert len(body["tools"]) == 23
+    assert "test_strategy" in names
+    assert len(body["tools"]) == 24
     assert body["limits"]
     assert any("confirm" in limit.lower() for limit in body["limits"])
 

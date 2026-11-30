@@ -22,6 +22,7 @@ from app.models.paper import PaperAccount, PaperOrder, PaperPosition
 from app.models.saved_screen import SavedScreen
 from app.models.linked_account import AccountSyncRun, LinkedAccount
 from app.models.snapshot import PortfolioSnapshot
+from app.models.strategy import ApiToken, StrategyDeployment, StrategyRun, UserStrategy
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.models.user_extras import BrokerCredential, Memory, UserSettings
@@ -32,6 +33,7 @@ __all__ = [
     "LinkedAccount", "AccountSyncRun",
     "PaperAccount", "PaperOrder", "PaperPosition", "ChatThread", "ChatMessage", "SavedScreen",
     "UserSettings", "Memory", "BrokerCredential", "ForwardScore", "AutopilotSettings", "AutopilotRun",
+    "UserStrategy", "StrategyDeployment", "StrategyRun", "ApiToken",
     "AssetClass", "AssetStatus", "RiskTolerance", "TransactionType",
     "GoalType", "GoalStatus", "AlertType", "AlertSeverity", "ModelName",
     "LinkedAccountStatus", "SyncStatus",

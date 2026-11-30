@@ -160,6 +160,21 @@ def test_signals_rank_the_liquid_universe_with_ranges_and_reasons(client, auth, 
     assert body["model"]["oos"]["mean_ic"] == pytest.approx(0.033)
 
 
+def test_public_preview_needs_no_account_and_hides_profile_fields(client, auth, swing):
+    r = client.get("/api/v1/signals/preview")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [p["rank"] for p in body["picks"]] == [1, 2, 3, 4, 5]
+    full = client.get("/api/v1/signals?limit=5", headers=auth).json()
+    assert [p["symbol"] for p in body["picks"]] == [p["symbol"] for p in full["picks"]]
+    top = body["picks"][0]
+    assert top["range_10d"]["low"] < top["range_10d"]["high"] and len(top["drivers"]) == 3
+    # Stops and targets depend on a risk profile; the per-model scores are internal.
+    assert not {"stop", "target", "models", "score"} & set(top)
+    assert body["regime"]["state"] in {"calm", "normal", "stress"}
+    assert "not investment advice" in body["disclaimer"].lower()
+
+
 def test_signal_for_one_stock_and_ineligible_reasons(client, auth, swing):
     top = client.get("/api/v1/signals?limit=1", headers=auth).json()["picks"][0]["symbol"]
     one = client.get(f"/api/v1/signals/{top}", headers=auth).json()

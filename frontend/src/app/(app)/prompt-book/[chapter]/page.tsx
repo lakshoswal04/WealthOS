@@ -51,7 +51,7 @@ export default function ChapterPage() {
         {c.examples.map((e) => (
           <li key={e.prompt} className="flex items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--hairline)] bg-[var(--surface-1)] px-6 py-4">
             <span className="text-body-lg">&ldquo;{e.prompt}&rdquo;</span>
-            <Link href={`/home?new=1&prompt=${encodeURIComponent(e.prompt)}`}
+            <Link href={`/ai?new=1&prompt=${encodeURIComponent(e.prompt)}`}
               className="shrink-0 rounded-full bg-[var(--action)] px-5 py-2 text-body font-semibold text-[var(--action-ink)] hover:opacity-90">{t.tryIt} →</Link>
           </li>
         ))}

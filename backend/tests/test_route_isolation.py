@@ -36,6 +36,7 @@ PUBLIC_PATHS = {
     "/api/v1/research/reports": "published training evidence, no user data",
     "/api/v1/research/reports/{name}": "published training evidence",
     "/api/v1/research/swing": "published swing-model evidence, no user data",
+    "/api/v1/signals/preview": "today's top five picks for the landing page; no stops, targets or user data",
     "/api/v1/linked-accounts/providers": "static provider list and scopes",
     "/api/v1/market/assets": "the tradable universe, identical for everyone",
     "/api/v1/portfolio/assets": "the tradable universe, identical for everyone",

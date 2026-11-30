@@ -15,6 +15,7 @@ import { ideas, screeners } from "./clients/screeners";
 import { signals } from "./clients/signals";
 
 export * from "./clients/types";
+export * from "./clients/strategies";
 export { unavailableFrom, type Unavailable } from "./clients/http";
 export { account, autopilot, chat, ideas, market, options, paper, research, screeners, signals };
 

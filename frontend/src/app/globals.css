@@ -1,251 +1,100 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   WealthOS design tokens — "paper"
+   WealthOS design tokens — "midnight emerald"
 
-   An editorial, light-first surface: warm paper ground, charcoal ink, deep
-   forest as the one brand colour, sage and ochre as quiet support. Display
-   headlines are a light serif with one italic word; data is a neutral sans
-   with tabular figures; labels are a small mono. Contrast is measured, not
-   eyeballed:
+   One dark theme: a near-black ground with a green cast, translucent glass
+   surfaces, hairline borders, and emerald as the single brand glow. Red is
+   reserved for losses, so a button never reads as a loss.
 
-     ink #1C1F1A 14.9:1 · secondary 7.5 · muted 4.6 · forest 8.6 on paper
-     up #2C6E48 5.5 · down #B04A33 4.9 · warning 5.3 · critical 5.6
+   Measured on the ground (#050807): ink 18.0:1 · secondary 9.0 · muted 5.4
+   · up #34D399 11.1 · down #F05252 5.6 · emerald #10B981 8.1.
 
-   The categorical series below were run through the dataviz validator on
-   both the paper ground (#F5F2EA) and the card (#FFFDF8): lightness band,
-   chroma floor, normal-vision floor and contrast PASS; worst adjacent CVD
-   pair 6.3 (protan, series 1/2), legal because every chart carries a legend
-   and direct labels. Re-run the validator before changing any of them.
+   Categorical series validated with the dataviz validator, dark mode, on
+   both #050807 and #0B100E: lightness band, chroma floor, CVD separation
+   (worst adjacent 10.0 deutan), normal-vision floor (19.3) and contrast all
+   PASS. Re-run it before changing any of them.
    ────────────────────────────────────────────────────────────────── */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Families come from next/font in app/layout.tsx; the fallbacks keep the
-     look close if a font fails to load. */
-  --font-display: var(--font-serif-face, "Iowan Old Style"), "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-display: var(--font-sans-face, Inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: var(--font-sans-face, Inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-mono-face, "SFMono-Regular"), "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   /* ── surfaces ── */
-  --surface-0: #f5f2ea;   /* page ground — warm paper */
-  --surface-1: #fffdf8;   /* card and chart ground */
-  --surface-2: #faf7f0;   /* inset / input */
-  --surface-3: #ede8dc;   /* hover, chips */
-  --surface-4: #e0d9c9;   /* control, active */
+  --surface-0: #050807;   /* ground */
+  --surface-1: #0b100e;   /* card, chart ground */
+  --surface-2: #101614;   /* inset, input */
+  --surface-3: #151d1a;   /* hover, chips */
+  --surface-4: #1c2622;   /* control, active */
 
-  --glass: color-mix(in oklab, var(--surface-1) 92%, transparent);
-  --glass-strong: color-mix(in oklab, var(--surface-1) 97%, transparent);
+  --glass: rgb(255 255 255 / 0.035);
+  --glass-strong: rgb(255 255 255 / 0.06);
 
-  --hairline: #e6e0d2;
-  --hairline-strong: #d5cdbb;
+  --hairline: rgb(255 255 255 / 0.07);
+  --hairline-strong: rgb(255 255 255 / 0.12);
 
   /* ── ink ── */
-  --ink-primary: #1c1f1a;
-  --ink-secondary: #4a4f46;
-  --ink-muted: #666b61;
-  --ink-faint: #9ea197;
+  --ink-primary: #f1f5f3;
+  --ink-secondary: #a9b3ae;
+  --ink-muted: #7d8782;
+  --ink-faint: #525b57;
 
-  /* ── brand ──
-     Forest is the action and the accent; sage is its quiet partner. */
-  --accent: #1f4d3a;
-  --accent-bright: #2c6e52;
-  --accent-dim: #a9bfa9;
-  --accent-ink: #f5f2ea;
-  --accent-wash: color-mix(in oklab, var(--accent) 8%, transparent);
-  --action: #1f4d3a;
-  --action-ink: #f7f5ee;
-  --sage: #8fa68e;
-  --sage-wash: #e7eee6;
-  --gold: #86651c;
+  /* ── brand: emerald ── */
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-dim: #065f46;
+  --accent-ink: #03140d;
+  --accent-wash: rgb(16 185 129 / 0.1);
+  --action: #10b981;
+  --action-ink: #03140d;
+  --sage: #34d399;
+  --sage-wash: rgb(16 185 129 / 0.12);
+  --gold: #f59e0b;
 
-  /* ── status (reserved for state, never a series colour) ── */
-  --good: #2c6e48;
-  --good-ink: #245c3c;
-  --warning: #8a5a00;
-  --warning-ink: #744b00;
-  --serious: #b04a33;
-  --serious-ink: #963e2a;
-  --critical: #a63d3d;
-  --critical-ink: #8e3333;
+  /* ── status (state only, never a series colour) ── */
+  --good: #34d399;
+  --good-ink: #34d399;
+  --warning: #f59e0b;
+  --warning-ink: #fbbf24;
+  --serious: #fb923c;
+  --serious-ink: #fdba74;
+  --critical: #f05252;
+  --critical-ink: #f87171;
 
-  /* ── categorical series (validated on #F5F2EA and #FFFDF8) ── */
-  --series-1: #1f7a55;  /* forest green */
-  --series-2: #c2475e;  /* rose */
-  --series-3: #3a6fb5;  /* slate blue */
-  --series-4: #a97f12;  /* ochre */
-  --series-5: #8e4a8c;  /* plum */
-  --series-6: #c8632a;  /* clay */
-  --series-7: #008c9c;  /* teal */
-  --series-8: #6b8a12;  /* olive */
+  /* ── categorical series ── */
+  --series-1: #10b981;  /* emerald */
+  --series-2: #3987e5;  /* blue */
+  --series-3: #d95926;  /* orange */
+  --series-4: #9085e9;  /* violet */
+  --series-5: #c98500;  /* amber */
+  --series-6: #d55181;  /* pink */
+  --series-7: #0ea5c3;  /* cyan */
+  --series-8: #7ba31c;  /* lime */
 
-  /* ── recessive chart furniture ── */
-  --grid: #ebe6da;
-  --axis: #b8b1a1;
+  --grid: rgb(255 255 255 / 0.06);
+  --axis: rgb(255 255 255 / 0.22);
 
-  /* ── elevation: soft, warm, never heavy ── */
-  --lift-1: 0 1px 2px rgb(50 44 30 / 0.05);
-  --lift-2: 0 1px 2px rgb(50 44 30 / 0.05), 0 10px 30px -12px rgb(50 44 30 / 0.12);
-  --lift-3: 0 2px 6px rgb(50 44 30 / 0.06), 0 24px 60px -24px rgb(50 44 30 / 0.22);
-  --glow-accent: 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent),
-                 0 10px 30px -14px color-mix(in oklab, var(--accent) 30%, transparent);
-  --edge-lit: rgb(90 78 50 / 0.08);
+  /* ── depth and glow ── */
+  --lift-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --lift-2: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  --lift-3: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 30px 70px -30px rgb(0 0 0 / 0.9);
+  --glow-accent: 0 0 0 1px rgb(16 185 129 / 0.35), 0 10px 40px -10px rgb(16 185 129 / 0.45);
+  --edge-lit: rgb(255 255 255 / 0.06);
 
   --radius: 16px;
-  --radius-sm: 8px;
-  --radius-lg: 24px;
+  --radius-sm: 10px;
+  --radius-lg: 22px;
 
   --ease: cubic-bezier(0.22, 0.75, 0.3, 1);
+
+  --up: #34d399;
+  --down: #f05252;
+  --buy: #10b981;
+  --sell: #e5484d;
 }
-
-/* ──────────────────────────────────────────────────────────────────────────
-   Dark theme — opt in with <html data-theme="dark">
-
-   Preserved rather than deleted. These are the values the original palette
-   work validated against #0e1116, and that validation is a real result. It
-   is NOT applied on prefers-color-scheme, because the light theme is the
-   design that was asked for and a dark OS setting should not silently
-   replace it.
-   ────────────────────────────────────────────────────────────────── */
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --surface-0: #0b0d10;
-  --surface-1: #111519;
-  --surface-2: #181d22;
-  --surface-3: #232b32;
-  --surface-4: #303b44;
-
-  --hairline: #1f2731;
-  --hairline-strong: #2b3542;
-
-  --ink-primary: #f2f5f8;
-  --ink-secondary: #a3b0bf;
-  --ink-muted: #a0acb8;
-  --ink-faint: #8996a3;
-
-  --accent: #80cbea;
-  --accent-bright: #c1e7f7;
-  --accent-dim: #356b82;
-  --accent-ink: #08151c;
-  --accent-wash: color-mix(in oklab, var(--accent) 12%, transparent);
-  --action: #f4f8fa;
-  --action-ink: #101719;
-
-  --good: #0ca30c;
-  --good-ink: #5ddc5d;
-  --warning: #c98500;
-  --warning-ink: #e8b84b;
-  --serious: #d95926;
-  --serious-ink: #f08a5d;
-  --critical: #e66767;
-  --critical-ink: #ff9b9b;
-
-  /* Validated against #0e1116, not against bone. */
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --series-4: #c98500;
-  --series-5: #d55181;
-  --series-6: #0ca30c;
-  --series-7: #9085e9;
-  --series-8: #e66767;
-
-  --grid: #1a212a;
-  --axis: #3c4654;
-
-  --lift-1: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.4);
-  --lift-2: 0 1px 0 0 rgb(255 255 255 / 0.04) inset,
-            0 2px 8px rgb(0 0 0 / 0.45), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --lift-3: 0 1px 0 0 rgb(255 255 255 / 0.05) inset,
-            0 4px 16px rgb(0 0 0 / 0.5), 0 24px 56px -20px rgb(0 0 0 / 0.7);
-
-  --edge-lit: rgb(255 255 255 / 0.09);
-}
-
-/* ──────────────────────────────────────────────────────────────────────────
-   Terminal theme — the trading surfaces' default (<html data-theme="terminal">)
-
-   Neutral near-black, no blue cast, so green and red carry all the colour on
-   a trading screen. Gains and losses get their own tokens (--up, --down)
-   rather than borrowing the status colours, because a falling price is not
-   a "critical" state. The categorical series reuse the dark theme's set,
-   which was validated against #0e1116 -- within a hair of this ground.
-   ────────────────────────────────────────────────────────────────── */
-
-:root[data-theme="terminal"] {
-  color-scheme: dark;
-
-  --surface-0: #0a0a0a;
-  --surface-1: #111111;
-  --surface-2: #151515;
-  --surface-3: #1e1e1e;
-  --surface-4: #2a2a2a;
-
-  --glass: #131313;
-  --glass-strong: #161616;
-
-  --hairline: #222222;
-  --hairline-strong: #2f2f2f;
-
-  --ink-primary: #f4f4f4;
-  --ink-secondary: #a8a8a8;
-  --ink-muted: #8c8c8c;
-  --ink-faint: #6e6e6e;
-
-  /* WealthOS gold, kept as the identity colour. */
-  --accent: #e2b450;
-  --accent-bright: #f1cc78;
-  --accent-dim: #6b5524;
-  --accent-ink: #141008;
-  --accent-wash: color-mix(in oklab, var(--accent) 12%, transparent);
-  --action: #f4f4f4;
-  --action-ink: #0a0a0a;
-
-  --up: #3fcf7f;
-  --down: #f2665e;
-  --buy: #26a259;
-  --sell: #c8413b;
-
-  --good: #2fb36a;
-  --good-ink: #4fd88d;
-  --warning: #c98500;
-  --warning-ink: #e8b84b;
-  --serious: #d95926;
-  --serious-ink: #f08a5d;
-  --critical: #e5534b;
-  --critical-ink: #f87f78;
-
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --series-3: #199e70;
-  --series-4: #c98500;
-  --series-5: #d55181;
-  --series-6: #0ca30c;
-  --series-7: #9085e9;
-  --series-8: #e66767;
-
-  --grid: #1b1b1b;
-  --axis: #3a3a3a;
-
-  --lift-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --lift-2: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.7);
-  --lift-3: 0 4px 16px rgb(0 0 0 / 0.55), 0 24px 56px -20px rgb(0 0 0 / 0.75);
-  --glow-accent: 0 0 0 1px color-mix(in oklab, var(--accent) 24%, transparent);
-  --edge-lit: rgb(255 255 255 / 0.05);
-
-  --radius: 14px;
-  --radius-sm: 9px;
-  --radius-lg: 20px;
-}
-
-:root[data-theme="terminal"] body { background-image: none; }
-:root[data-theme="terminal"] .metal { background: none; color: var(--accent); }
-
-/* Up/down tokens for the other themes, so trading components work anywhere. */
-:root { --up: #2c6e48; --down: #b04a33; --buy: #2c6e48; --sell: #b04a33; }
 
 /* The scrolling index strip. Two copies of the list slide by exactly one
    copy's width, so the loop has no seam. */
@@ -278,8 +127,11 @@ body {
   font-feature-settings: "cv05" 1, "ss01" 1;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  /* Paper is flat: depth comes from cards and hairlines, not glows. */
-  background-image: none;
+  /* A faint emerald aurora at the top of every page. */
+  background-image:
+    radial-gradient(900px 500px at 50% -180px, rgb(16 185 129 / 0.10), transparent 70%),
+    radial-gradient(600px 400px at 100% 0%, rgb(16 185 129 / 0.04), transparent 70%);
+  background-attachment: fixed;
 }
 
 /* Figures line up in columns only with tabular, same-width digits. */
@@ -287,21 +139,19 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.005em;
 }
-/* The terminal theme keeps its monospaced figures. */
-:root[data-theme="terminal"] .tabular { font-family: var(--font-mono), ui-monospace, monospace; letter-spacing: -0.01em; }
 
-/* Editorial display type: a light serif, one italic word in forest. */
+/* Display type: bold, tight sans; highlighted words glow emerald. */
 .display {
   font-family: var(--font-display);
-  font-weight: 300;
-  letter-spacing: -0.018em;
-  font-optical-sizing: auto;
+  font-weight: 650;
+  letter-spacing: -0.028em;
 }
 .display em, .display i, .serif em {
-  font-style: italic;
-  color: var(--accent);
+  font-style: normal;
+  color: var(--accent-bright);
+  text-shadow: 0 0 32px rgb(16 185 129 / 0.45);
 }
-.serif { font-family: var(--font-display); font-weight: 300; letter-spacing: -0.015em; }
+.serif { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.03em; }
 
 /* Small mono label: eyebrows, buttons, data captions. */
 .label {
@@ -327,8 +177,8 @@ body {
 /* Arrives (rise), then drifts gently. Kept out of [data-stagger], whose
    own animation would otherwise replace this one. */
 .float-slow { animation: rise 700ms var(--ease) both, float-y 7s ease-in-out 900ms infinite; }
-/* Italic accents on a forest band take the band's ink, not forest. */
-.on-accent .display em, .on-accent em { color: var(--accent-ink); }
+/* Highlighted words on an emerald band take the band's ink. */
+.on-accent .display em, .on-accent em { color: inherit; text-shadow: none; }
 @keyframes draw-line { from { stroke-dashoffset: var(--len, 1200); } to { stroke-dashoffset: 0; } }
 .draw { stroke-dasharray: var(--len, 1200); animation: draw-line 1800ms var(--ease) forwards; }
 @media (prefers-reduced-motion: reduce) {
@@ -336,27 +186,12 @@ body {
   .float-slow, .draw { animation: none !important; stroke-dasharray: none; }
 }
 
-/* The wordmark's second half.
- *
- * Was a gold gradient with a hard-coded #a87f34 at its end, which is a
- * dark-theme device: on bone it reads as low-contrast mud. It is now a plain
- * ink shift, which is what the reference does -- "synex" is one weight, one
- * colour, and its presence comes from spacing rather than from a finish. The
- * gradient survives in the dark theme, where it still works.
- */
+/* The wordmark's second half. */
 .metal {
-  color: var(--accent);
-  font-style: italic;
-  font-weight: 400;
+  color: var(--accent-bright);
+  font-weight: 700;
 }
 
-:root[data-theme="dark"] .metal {
-  background: linear-gradient(170deg, var(--accent-bright) 0%, var(--accent) 45%,
-              color-mix(in oklab, var(--accent) 80%, #000) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 
 /* A hairline grain, so large dark panels have texture rather than void. */
 .grain::before {
@@ -471,7 +306,7 @@ body {
 .landing-page section { scroll-margin-top: 5rem; }
 .wealth-card { transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
 @media (hover: hover) {
-  .wealth-card:hover { border-color: var(--hairline-strong); box-shadow: var(--lift-2); transform: translateY(-2px); }
+  .wealth-card:hover { border-color: rgb(52 211 153 / 0.22); box-shadow: var(--lift-2), 0 0 40px -18px rgb(16 185 129 / 0.45); transform: translateY(-2px); }
 }
 @keyframes page-arrive {
   from { opacity: 0; transform: translateY(8px); }
@@ -483,10 +318,95 @@ body {
 }
 .page-enter { animation: page-arrive 380ms var(--ease) both; }
 .meter-fill { transform-origin: left; animation: meter-arrive 850ms var(--ease) both; }
-:root[data-theme="dark"] .metal {
-  background: none;
-  color: var(--accent);
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Glass, glow and 3D utilities
+   ────────────────────────────────────────────────────────────────── */
+
+/* A translucent card with a lit top edge. */
+.glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02));
+  border: 1px solid var(--hairline);
+  box-shadow: var(--lift-2);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
-:root[data-theme="dark"] body {
-  background-image: radial-gradient(ellipse 65% 35% at 80% 0%, rgb(33 104 142 / .12), transparent 70%);
+.glass-strong { background: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03)); }
+
+/* Card surface: glass look without a backdrop blur, cheap enough to use
+   on every card of a dense page. */
+.card-glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015)), var(--surface-1);
+  border-color: var(--hairline);
+  box-shadow: var(--lift-1);
+}
+.card-glass:hover { border-color: rgb(52 211 153 / 0.18); }
+
+/* Gradient border that brightens on hover. */
+.glow-border { position: relative; }
+.glow-border::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgb(52 211 153 / 0.45), rgb(255 255 255 / 0.04) 35%, rgb(255 255 255 / 0.02) 65%, rgb(52 211 153 / 0.25));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0.6; transition: opacity 300ms var(--ease);
+}
+.glow-border:hover::before { opacity: 1; }
+
+/* The primary action: an emerald pill with a soft glow. */
+.btn-glow {
+  display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 999px;
+  background: linear-gradient(180deg, #34d399, #10b981);
+  color: #03140d; font-weight: 600;
+  box-shadow: 0 0 0 1px rgb(52 211 153 / 0.6) inset, 0 8px 30px -6px rgb(16 185 129 / 0.6);
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), filter 200ms;
+}
+.btn-glow:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 0 0 1px rgb(52 211 153 / 0.8) inset, 0 12px 40px -6px rgb(16 185 129 / 0.75); }
+.btn-glow .arrow, .btn-ghost .arrow { transition: transform 200ms var(--ease); }
+.btn-glow:hover .arrow, .btn-ghost:hover .arrow { transform: translateX(3px); }
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 999px;
+  border: 1px solid var(--hairline-strong); background: rgb(255 255 255 / 0.03); color: var(--ink-primary);
+  transition: background 200ms, border-color 200ms;
+}
+.btn-ghost:hover { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.2); }
+
+/* Small pill above a headline, with a pulsing dot. */
+.pill-eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 999px; padding: 0.35rem 0.85rem;
+  border: 1px solid var(--hairline-strong); background: rgb(255 255 255 / 0.04);
+  font-size: 12px; color: var(--ink-secondary);
+}
+.pill-eyebrow::before {
+  content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--accent-bright);
+  box-shadow: 0 0 10px var(--accent-bright); animation: pulse-dot 2.2s ease-in-out infinite;
+}
+@keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+
+/* Faint grid that fades out from the centre. */
+.grid-bg {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
+}
+.glow-orb { background: radial-gradient(circle, rgb(16 185 129 / 0.35), transparent 65%); filter: blur(20px); }
+.text-glow { text-shadow: 0 0 28px rgb(16 185 129 / 0.5); }
+.icon-tile {
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 12px;
+  background: radial-gradient(circle at 30% 20%, rgb(52 211 153 / 0.35), rgb(16 185 129 / 0.12));
+  border: 1px solid rgb(52 211 153 / 0.35); color: #a7f3d0;
+  box-shadow: 0 0 24px -4px rgb(16 185 129 / 0.5);
+}
+
+/* 3D: cards that tilt with the pointer (see lib/use-tilt.ts). */
+.tilt { transform-style: preserve-3d; transition: transform 300ms var(--ease); will-change: transform; }
+.perspective { perspective: 1200px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-eyebrow::before { animation: none !important; }
+  .tilt { transition: none; transform: none !important; }
 }
