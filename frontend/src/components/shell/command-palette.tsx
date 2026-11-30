@@ -79,7 +79,7 @@ export function CommandPalette() {
         className="glass fade w-full max-w-2xl overflow-hidden rounded-[var(--radius-lg)] !bg-[rgb(11_16_14/0.96)] shadow-[var(--lift-3)]">
         <div className="flex items-center gap-3 border-b border-[var(--hairline)] px-5">
           <Icon name="search" size={18} className="text-[var(--accent-bright)]" />
-          <input ref={input} value={text} onChange={(e) => setText(e.target.value)}
+          <input ref={input} autoFocus value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setPalette(false);
               else if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => Math.min(items.length - 1, c + 1)); }

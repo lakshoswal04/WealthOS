@@ -172,7 +172,10 @@ class FakeUpstox:
             for key in params["instrument_key"].split(","):
                 p = _price_for_key(key)
                 data[f"X:{key}"] = {"instrument_token": key, "last_price": p, "net_change": round(p * 0.01, 2),
-                                    "volume": 1000, "oi": 5000, "ohlc": {"open": p, "high": p, "low": p, "close": p}}
+                                    "volume": 1000, "oi": 5000, "ohlc": {"open": p, "high": p, "low": p, "close": p},
+                                    "depth": {"buy": [{"price": round(p - 0.05 * (i + 1), 2), "quantity": 100 * (i + 1), "orders": i + 1} for i in range(5)],
+                                              "sell": [{"price": round(p + 0.05 * (i + 1), 2), "quantity": 80 * (i + 1), "orders": i + 1} for i in range(5)]},
+                                    "total_buy_quantity": 1500, "total_sell_quantity": 1200}
             return self._ok(data)
         if path == "/v2/charges/margin":
             return self._ok({"required_margin": self.margin, "final_margin": self.margin, "margins": []})

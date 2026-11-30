@@ -74,5 +74,5 @@ def payoff(payload: PayoffIn, user: CurrentUser, feed: CurrentFeed) -> dict:
 @router.get("/tools/strategy/wizard")
 def wizard(user: CurrentUser, feed: CurrentFeed, underlying: str = "NIFTY",
            view: Literal["bullish", "bearish", "neutral", "volatile"] = "bullish",
-           expiry: str | None = None) -> dict:
-    return _guard(lambda: research.wizard(feed, underlying, view, expiry))
+           expiry: str | None = None, captured: bool = False) -> dict:
+    return _guard(lambda: research.wizard(feed, underlying, view, expiry, captured))

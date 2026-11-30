@@ -32,8 +32,9 @@ def expiries(underlying: str, user: CurrentUser) -> dict:
 
 @router.get("/chain/{underlying}")
 def chain(underlying: str, user: CurrentUser, feed: CurrentFeed, expiry: str | None = None,
-          strikes: int = Query(15, ge=3, le=60)) -> dict:
-    return _guard(lambda: opt.chain(feed, underlying, expiry, strikes))
+          strikes: int = Query(15, ge=3, le=60), captured: bool = False) -> dict:
+    """Live; with ``captured``, the last captured chain (labelled) when there is no session."""
+    return _guard(lambda: opt.chain(feed, underlying, expiry, strikes, captured))
 
 
 @router.get("/summary/{underlying}")

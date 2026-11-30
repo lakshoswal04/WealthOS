@@ -38,7 +38,7 @@ export const NAV: NavGroup[] = [
     key: "options", label: "Options", icon: "layers", href: "/market/option-chain",
     match: ["/market/option-chain", "/market/oi", "/market/unusual", "/tools"],
     pages: [
-      { href: "/market/option-chain", label: "Option chain", body: "Strikes, OI and Greeks (needs Upstox)" },
+      { href: "/market/option-chain", label: "Smart chain", body: "Option chain with OI signals, dealer gamma and setups" },
       { href: "/market/oi", label: "OI analysis", body: "Open interest by strike" },
       { href: "/market/oi?view=multi", label: "Multi-strike OI", body: "Several strikes over time" },
       { href: "/market/oi?view=crossovers", label: "OI crossovers", body: "Where calls and puts cross" },
@@ -68,6 +68,7 @@ export const NAV: NavGroup[] = [
     pages: [
       { href: "/chart", label: "Chart terminal", body: "Candles, indicators and one-tap orders" },
       { href: "/portfolio", label: "Paper portfolio", body: "Holdings, positions and orders" },
+      { href: "/portfolio?view=orders", label: "Order book", body: "Open, stop-loss and filled orders, with modify" },
       { href: "/import", label: "Import holdings", body: "A CSV of what you really own" },
     ],
   },

@@ -17,6 +17,7 @@ from wealthos_core.options import max_pain
 
 from app.integrations.upstox.instruments import OPTION_UNDERLYINGS, master
 from app.services import live_market_service as live
+from app.services import smart_chain
 from app.services.market_data import Feed, OptionsUnavailable
 
 DATA_NOTE = "Option data from Upstox: live premiums, open interest, volume, IV and Greeks."
@@ -88,7 +89,123 @@ def _leg(side: dict) -> dict:
     }
 
 
-def chain(feed: Feed, underlying: str, expiry: str | None = None, strikes_each_side: int = 15) -> dict:
+def chain(feed: Feed, underlying: str, expiry: str | None = None, strikes_each_side: int = 15,
+          captured: bool = False) -> dict:
+    """The smart chain, live from the user's Upstox session.
+
+    A live chain is enriched (``smart_chain.enrich``) and captured. Without a
+    session this raises, unless the caller opts in with ``captured``: then the
+    last capture is served with ``source: "snapshot"``, its time, and why it
+    is not live. Only callers that show that label may opt in.
+    """
+    underlying = _check(underlying)
+    try:
+        out = _live_chain(feed, underlying, expiry, strikes_each_side)
+    except OptionsUnavailable as exc:
+        snap = _load_snapshot(underlying, expiry) if captured else None
+        if snap is None:
+            raise
+        return _window(snap, strikes_each_side) | {
+            "source": "snapshot", "live_reason": str(exc), "live_state": exc.state,
+            "note": f"NOT LIVE: captured {snap['captured_at']}. " + (snap.get("note") or "")}
+    smart_chain.enrich(out, _vix(feed))
+    if _capture_due(out):
+        _save_snapshot(_for_capture(feed, out, strikes_each_side))
+    return out
+
+
+# --------------------------------------------------------------------------- captures
+
+_SAVE_EVERY = 60.0
+_CAPTURE_STRIKES = 30
+_last_saved: dict[tuple[str, str], float] = {}
+
+
+def _capture_due(out: dict) -> bool:
+    import time as _time
+
+    return _time.monotonic() - _last_saved.get((out["underlying"], out["expiry"]), -1e9) >= _SAVE_EVERY
+
+
+def _for_capture(feed: Feed, out: dict, strikes_each_side: int) -> dict:
+    """Always capture a wide window: a narrow request must not replace a wider capture."""
+    if strikes_each_side >= _CAPTURE_STRIKES:
+        return out
+    try:
+        wide = _live_chain(feed, out["underlying"], out["expiry"], _CAPTURE_STRIKES)   # the feed's cached response
+        return smart_chain.enrich(wide, out.get("vix"))
+    except Exception:  # noqa: BLE001 - the narrow chain is still worth keeping
+        return out
+
+
+def _vix(feed: Feed | None) -> dict | None:
+    try:
+        q = live.get_quote("INDIAVIX", feed)
+    except Exception:  # noqa: BLE001 - VIX is a nice-to-have
+        return None
+    return {"level": q.ltp, "change_pct": q.change_pct} if q else None
+
+
+def _save_snapshot(out: dict) -> None:
+    import time as _time
+
+    from sqlalchemy.dialects.postgresql import insert
+
+    from app.db.session import SessionLocal
+    from app.models import OptionChainSnapshot
+
+    key = (out["underlying"], out["expiry"])
+    now = _time.monotonic()
+    if now - _last_saved.get(key, -1e9) < _SAVE_EVERY:
+        return
+    _last_saved[key] = now
+    captured = live.now_ist()
+    try:
+        with SessionLocal() as db:
+            stmt = insert(OptionChainSnapshot).values(underlying=key[0], expiry=key[1], captured_at=captured, payload=out)
+            db.execute(stmt.on_conflict_do_update(constraint="uq_option_chain_snapshots_underlying_expiry",
+                                                  set_={"captured_at": captured, "payload": out}))
+            db.commit()
+    except Exception as exc:  # noqa: BLE001 - a failed capture must never break the live answer
+        import logging
+
+        logging.getLogger("wealthos.options").warning("chain capture failed: %s", exc)
+
+
+def _load_snapshot(underlying: str, expiry: str | None) -> dict | None:
+    from sqlalchemy import select
+
+    from app.db.session import SessionLocal
+    from app.models import OptionChainSnapshot
+
+    try:
+        with SessionLocal() as db:
+            q = select(OptionChainSnapshot).where(OptionChainSnapshot.underlying == underlying)
+            rows = db.scalars(q).all()
+    except Exception:  # noqa: BLE001
+        return None
+    if not rows:
+        return None
+    today = str(live.now_ist().date())
+    chosen = next((r for r in rows if expiry and r.expiry == expiry), None)
+    if chosen is None:
+        upcoming = sorted((r for r in rows if r.expiry >= today), key=lambda r: r.expiry)
+        chosen = upcoming[0] if upcoming else max(rows, key=lambda r: r.captured_at)
+    out = dict(chosen.payload)
+    out["captured_at"] = chosen.captured_at.isoformat(timespec="seconds")
+    out["expiries"] = sorted({r.expiry for r in rows if r.expiry >= today} | {chosen.expiry})
+    return out
+
+
+def _window(out: dict, strikes_each_side: int) -> dict:
+    rows = out.get("rows") or []
+    if not rows:
+        return out
+    atm_i = next((i for i, r in enumerate(rows) if r["strike"] == out.get("atm_strike")), len(rows) // 2)
+    return {**out, "rows": rows[max(atm_i - strikes_each_side, 0): atm_i + strikes_each_side + 1]}
+
+
+def _live_chain(feed: Feed, underlying: str, expiry: str | None = None, strikes_each_side: int = 15) -> dict:
     """The live chain: both legs at every strike around the money."""
     underlying = _check(underlying)
     exp = _resolve_expiry(underlying, expiry)
@@ -134,14 +251,15 @@ def chain(feed: Feed, underlying: str, expiry: str | None = None, strikes_each_s
         "support": strikes[put_oi.index(max(put_oi))] if any(put_oi) else None,
         "rows": rows,
         "source": "live",
+        "captured_at": None,
         "note": DATA_NOTE,
         "as_of": live.now_ist().isoformat(timespec="seconds"),
     }
 
 
-def summary(feed: Feed, underlying: str = "NIFTY", expiry: str | None = None) -> dict:
+def summary(feed: Feed, underlying: str = "NIFTY", expiry: str | None = None, captured: bool = False) -> dict:
     """The chain reduced to the figures a trader asks about first."""
-    full = chain(feed, underlying, expiry, strikes_each_side=15)
+    full = chain(feed, underlying, expiry, strikes_each_side=15, captured=captured)
     rows = full["rows"]
 
     def top(leg: str, key: str, n: int = 3) -> list[dict]:
@@ -152,8 +270,12 @@ def summary(feed: Feed, underlying: str = "NIFTY", expiry: str | None = None) ->
     keep = ("underlying", "expiry", "spot", "spot_change_pct", "atm_strike", "atm_iv", "pcr",
             "max_pain", "support", "resistance", "total_call_oi", "total_put_oi",
             "total_call_oi_change", "total_put_oi_change", "lot_size", "change_basis",
-            "source", "note", "as_of")
-    out = {k: full[k] for k in keep}
+            "source", "note", "as_of", "captured_at", "net_gex", "gamma_flip", "gex_note",
+            "expected_move", "vix", "total_net_oi_flow")
+    out = {k: full.get(k) for k in keep}
+    out["regime"] = [{"label": c["label"], "meaning": c["meaning"]} for c in full.get("regime") or []]
+    out["signals"] = {SIG: [r["strike"] for r in rows if SIG in (r.get("signals") or [])]
+                      for SIG in smart_chain.SIGNALS}
     out.update({
         "atm_call_premium": atm_row["ce"]["ltp"],
         "atm_put_premium": atm_row["pe"]["ltp"],

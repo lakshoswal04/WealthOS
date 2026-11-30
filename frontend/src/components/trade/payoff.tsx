@@ -56,7 +56,7 @@ export function PayoffSummary({ payoff }: { payoff: Payoff }) {
     <Panel className="p-6">
       <div className="mb-4 flex items-center justify-between">
         <div className="text-body-lg font-semibold">{payoff.strategy ?? "Your strategy"} · {payoff.underlying} {new Date(`${payoff.expiry}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}</div>
-        <SourceTag source="live" />
+        <SourceTag source={payoff.source ?? "live"} capturedAt={payoff.captured_at} />
       </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {fig(`Net ${payoff.net_premium_type}`, inr(Math.abs(payoff.net_premium), 0))}

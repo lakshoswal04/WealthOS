@@ -96,7 +96,14 @@ export function Change({ value, className, parens }: { value: number | null | un
 }
 
 /** Where a number came from: the user's own Upstox session, or Yahoo's delayed feed. */
-export function SourceTag({ source, className }: { source: PriceSource | string | null | undefined; className?: string }) {
+export function SourceTag({ source, className, capturedAt }: { source: PriceSource | string | null | undefined; className?: string; capturedAt?: string | null }) {
+  if (source === "snapshot") {
+    return (
+      <span title="From the last option chain WealthOS captured. Not live." className={clsx("inline-flex items-center gap-1 rounded-full border border-[rgb(245_158_11/0.45)] px-2 py-[1px] text-micro font-medium text-[var(--warning-ink)]", className)}>
+        Captured{capturedAt ? ` ${new Date(capturedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""} · not live
+      </span>
+    );
+  }
   if (!source || (source !== "live" && source !== "delayed")) return null;
   const live = source === "live";
   return (
